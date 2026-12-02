@@ -2,7 +2,7 @@ name: Apply Room Transfer Schedule
 
 on:
   schedule:
-    - cron: '0 15 * * *'   # 毎日 JST 0:00 に実行（UTC 15:00）
+    - cron: '17 15 * * *'  # 毎日 JST 0:17（UTC 15:17）
   workflow_dispatch:         # 手動実行も可能
 
 jobs:
@@ -24,6 +24,7 @@ jobs:
           password: ${{ secrets.PROD_SSH_PASSWORD }}
           port: 22
           script: |
+            set -e
             cd ${{ secrets.DEPLOY_PATH }}
             bash scripts/apply_room_transfer_schedule.sh kamakura-shokusu_web
             docker exec kamakura-shokusu_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
@@ -62,6 +63,7 @@ jobs:
           key: ${{ secrets.STG_SSH_PRIVATE_KEY }}
           port: 22
           script: |
+            set -e
             docker exec stg_web bash -c "cd /var/www/html/kamaho-shokusu && php bin/cake.php apply_room_transfer_schedule"
             docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
             docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
