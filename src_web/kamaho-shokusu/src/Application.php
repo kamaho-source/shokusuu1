@@ -262,45 +262,45 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             'queryParam'              => 'redirect',
         ]);
 
-        // 識別子の設定
-        $authenticationService->loadIdentifier('Authentication.Password', [
-            'resolver' => [
-                'className' => 'Authentication.Orm',
-                'userModel' => 'MUserInfo',
-            ],
-            'fields' => [
-                'username' => 'c_login_account',
-                'password' => 'c_login_passwd',
-            ],
-            'passwordHasher' => [
-                'className' => DefaultPasswordHasher::class,
-            ],
-        ]);
-
-        // セッションの利用者 ID から利用者を引く識別子（UserIdSessionAuthenticator が使う）
-        $authenticationService->loadIdentifier('Authentication.Token', [
-            'tokenField' => 'i_id_user',
-            'dataField'  => 'key',
-            'resolver'   => [
-                'className' => 'Authentication.Orm',
-                'userModel' => 'MUserInfo',
-            ],
-        ]);
-
         // 認証器の設定（セッション → フォーム）
         // セッションには利用者 ID だけを保存し、リクエストのたびに DB から最新の利用者を読み直す。
         // これによりDBでロール(i_admin)を変更した場合に再ログイン不要で即時反映される。
         // Entity をセッションに保存しないので、Entity のクラスを移してもログイン中のセッションが壊れない。
         $authenticationService->loadAuthenticator(UserIdSessionAuthenticator::class, [
-            'idField'       => 'i_id_user',
+            'idField' => 'i_id_user',
             'identifierKey' => 'key',
+            'identifier' => [
+                'Authentication.Token' => [
+                    'tokenField' => 'i_id_user',
+                    'dataField' => 'key',
+                    'resolver' => [
+                        'className' => 'Authentication.Orm',
+                        'userModel' => 'MUserInfo',
+                    ],
+                ],
+            ],
         ]);
         $authenticationService->loadAuthenticator('Authentication.Form', [
-            'fields'   => [
+            'fields' => [
                 'username' => 'c_login_account',
                 'password' => 'c_login_passwd',
             ],
             'loginUrl' => Router::url('/MUserInfo/login'),
+            'identifier' => [
+                'Authentication.Password' => [
+                    'resolver' => [
+                        'className' => 'Authentication.Orm',
+                        'userModel' => 'MUserInfo',
+                    ],
+                    'fields' => [
+                        'username' => 'c_login_account',
+                        'password' => 'c_login_passwd',
+                    ],
+                    'passwordHasher' => [
+                        'className' => DefaultPasswordHasher::class,
+                    ],
+                ],
+            ],
         ]);
 
         return $authenticationService;

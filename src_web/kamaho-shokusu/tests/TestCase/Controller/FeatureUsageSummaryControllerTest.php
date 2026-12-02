@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Service\FeatureUsageSummaryService;
-use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
@@ -18,18 +17,6 @@ class FeatureUsageSummaryControllerTest extends TestCase
     use IntegrationTestTrait;
 
     protected array $fixtures = ['app.TAuditLog', 'app.MUserInfo'];
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $driver = TableRegistry::getTableLocator()->get('TAuditLog')->getConnection()->getDriver();
-        $driver->connect();
-        (new \ReflectionProperty($driver, 'pdo'))->getValue($driver)->sqliteCreateFunction(
-            'HOUR',
-            static fn(?string $dt): ?int => $dt === null ? null : (int)substr($dt, 11, 2),
-            1
-        );
-    }
 
     private function login(int $userId, string $account): void
     {

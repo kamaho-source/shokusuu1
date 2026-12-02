@@ -22,14 +22,6 @@ class FeatureUsageSummaryServiceTest extends TestCase
         parent::setUp();
         $conn = TableRegistry::getTableLocator()->get('TAuditLog')->getConnection();
         $conn->execute('DELETE FROM t_audit_log');
-        $driver = $conn->getDriver();
-        $driver->connect();
-        $pdo = (new \ReflectionProperty($driver, 'pdo'))->getValue($driver);
-        $pdo->sqliteCreateFunction(
-            'HOUR',
-            static fn(?string $dt): ?int => $dt === null ? null : (int)substr($dt, 11, 2),
-            1
-        );
     }
 
     private function log(string $category, string $action, ?int $actor, string $at, bool $ok = true): void

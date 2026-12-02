@@ -75,7 +75,7 @@ abstract class ReservationBaseController extends AppController
     {
         $resource = new TReservationInfo();
         if ($context) {
-            $resource->set($context, ['guard' => false]);
+            $resource->patch($context, ['guard' => false]);
         }
         try {
             $this->Authorization->authorize($resource, $action);
