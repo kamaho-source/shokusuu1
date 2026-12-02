@@ -88,9 +88,9 @@ class MUserInfoPolicyTest extends TestCase
     {
         $policy = new MUserInfoPolicy(new TestRoomAccessService([2 => [1], 3 => [1], 4 => [2], 20 => [1]]));
         $child = new MUserInfo();
-        $child->set(['i_id_user' => 20, 'i_user_level' => 1], ['guard' => false]);
+        $child->patch(['i_id_user' => 20, 'i_user_level' => 1], ['guard' => false]);
         $staffTarget = new MUserInfo();
-        $staffTarget->set(['i_id_user' => 30, 'i_user_level' => 0], ['guard' => false]);
+        $staffTarget->patch(['i_id_user' => 30, 'i_user_level' => 0], ['guard' => false]);
 
         $staff   = new PolicyTestIdentity(['i_id_user' => 2, 'i_admin' => 0, 'i_user_level' => 0]);
         $leader  = new PolicyTestIdentity(['i_id_user' => 3, 'i_admin' => 2, 'i_user_level' => 0]);
@@ -116,7 +116,7 @@ class MUserInfoPolicyTest extends TestCase
         $policy = new MUserInfoPolicy(new TestRoomAccessService([2 => [1], 20 => [1]]));
         $make = static function (array $values): MUserInfo {
             $e = new MUserInfo();
-            $e->set($values + ['i_id_user' => 20, 'i_user_level' => 1, 'i_admin' => 0, 'i_del_flag' => 0], ['guard' => false]);
+            $e->patch($values + ['i_id_user' => 20, 'i_user_level' => 1, 'i_admin' => 0, 'i_del_flag' => 0], ['guard' => false]);
             return $e;
         };
         $level7 = new PolicyTestIdentity(['i_id_user' => 2, 'i_admin' => 0, 'i_user_level' => 7]);

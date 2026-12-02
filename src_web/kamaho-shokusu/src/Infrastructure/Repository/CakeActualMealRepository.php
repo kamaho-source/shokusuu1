@@ -47,7 +47,7 @@ final class CakeActualMealRepository implements ActualMealRepositoryInterface
         $table = self::table();
         try {
             $entity = $table->newEmptyEntity();
-            $entity->set([
+            $entity->patch([
                 'i_id_user'          => $key->userId,
                 'd_reservation_date' => $key->date,
                 'i_id_room'          => $key->roomId,

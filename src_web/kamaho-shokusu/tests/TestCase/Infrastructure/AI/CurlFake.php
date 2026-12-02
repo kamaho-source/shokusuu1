@@ -94,14 +94,6 @@ namespace App\Infrastructure\AI {
     {
         return $ch instanceof CurlFake ? CurlFake::$error : \curl_error($ch);
     }
-
-    function curl_close(\CurlHandle|CurlFake $ch): void
-    {
-        if ($ch instanceof CurlFake) {
-            return;
-        }
-        \curl_close($ch);
-    }
 }
 
 namespace App\Controller {
@@ -137,13 +129,5 @@ namespace App\Controller {
     function curl_error(\CurlHandle|CurlFake $ch): string
     {
         return $ch instanceof CurlFake ? CurlFake::$error : \curl_error($ch);
-    }
-
-    function curl_close(\CurlHandle|CurlFake $ch): void
-    {
-        if ($ch instanceof CurlFake) {
-            return;
-        }
-        \curl_close($ch);
     }
 }

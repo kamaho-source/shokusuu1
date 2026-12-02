@@ -43,7 +43,7 @@ class FeatureUsageSummaryService
                 'dt_create <=' => $dateTo,
                 'i_result'     => 1,
             ])
-            ->group(['c_action', 'c_category'])
+            ->groupBy(['c_action', 'c_category'])
             ->orderBy(['total' => 'DESC'])
             ->disableHydration();
 
@@ -112,7 +112,7 @@ class FeatureUsageSummaryService
                 'dt_create <=' => $dateTo,
                 'i_result'     => 1,
             ])
-            ->group('HOUR(dt_create)')
+            ->groupBy('HOUR(dt_create)')
             ->orderBy('HOUR(dt_create)')
             ->disableHydration();
 
