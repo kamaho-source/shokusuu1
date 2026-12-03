@@ -3,7 +3,13 @@ name: Apply Room Transfer Schedule
 on:
   schedule:
     - cron: '17 15 * * *'  # 毎日 JST 0:17（UTC 15:17）
+    - cron: '15,30,45 15-17 * * *' # GitHub Actions の遅延・未起動に備え JST 0:15〜2:45 に再試行
   workflow_dispatch:         # 手動実行も可能
+
+concurrency:
+  group: room-transfer-apply-${{ github.ref }}
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   apply-production:
@@ -17,22 +23,22 @@ jobs:
 
     steps:
       - name: SSH into production server and apply room transfer schedule
+        id: apply
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ubuntu
           password: ${{ secrets.PROD_SSH_PASSWORD }}
           port: 22
+          capture_stdout: true
           script: |
             set -e
             cd ${{ secrets.DEPLOY_PATH }}
             bash scripts/apply_room_transfer_schedule.sh kamakura-shokusu_web
-            docker exec kamakura-shokusu_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
-            docker exec kamakura-shokusu_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
 
       - name: Slack Notification on Success
         uses: rtCamp/action-slack-notify@v2
-        if: ${{ success() }}
+        if: "${{ success() && !contains(steps.apply.outputs.stdout, '適用完了: 0件') }}"
         env:
           SLACK_TITLE: Room Transfer Apply (Production) / Success
           SLACK_COLOR: good
@@ -44,11 +50,12 @@ jobs:
         env:
           SLACK_TITLE: Room Transfer Apply (Production) / Failure
           SLACK_COLOR: danger
-          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [本番] 部屋異動予約の適用に失敗しました😢"
+          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [本番] 部屋異動予約の適用に失敗しました。Actionログと管理画面の失敗理由を確認し、原因を直した後に再試行してください。"
 
   apply-staging:
     name: Apply Room Transfer Schedule (Staging)
     runs-on: ubuntu-latest
+    if: github.event.schedule == '17 15 * * *' || github.event.schedule == '15,30,45 15-17 * * *' || github.event_name == 'workflow_dispatch'
     env:
       SLACK_USERNAME: DeployBot
       SLACK_ICON: https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png
@@ -56,21 +63,22 @@ jobs:
 
     steps:
       - name: SSH into staging server and apply room transfer schedule
+        id: apply
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.STG_HOST }}
           username: ubuntu
           key: ${{ secrets.STG_SSH_PRIVATE_KEY }}
           port: 22
+          capture_stdout: true
           script: |
             set -e
-            docker exec stg_web bash -c "cd /var/www/html/kamaho-shokusu && php bin/cake.php apply_room_transfer_schedule"
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
+            cd /home/ubuntu/shokusuu1
+            bash scripts/apply_room_transfer_schedule.sh stg_web
 
       - name: Slack Notification on Success
         uses: rtCamp/action-slack-notify@v2
-        if: ${{ success() }}
+        if: "${{ success() && !contains(steps.apply.outputs.stdout, '適用完了: 0件') }}"
         env:
           SLACK_TITLE: Room Transfer Apply (Staging) / Success
           SLACK_COLOR: good
@@ -82,4 +90,4 @@ jobs:
         env:
           SLACK_TITLE: Room Transfer Apply (Staging) / Failure
           SLACK_COLOR: danger
-          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [ステージング] 部屋異動予約の適用に失敗しました😢"
+          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [ステージング] 部屋異動予約の適用に失敗しました。Actionログと管理画面の失敗理由を確認し、原因を直した後に再試行してください。"
