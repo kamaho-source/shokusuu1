@@ -3,7 +3,12 @@ name: DB Backup
 on:
   schedule:
     - cron: '0 16 * * *'   # JST 1:00 に相当（UTC 16:00）
+    - cron: '15,30,45 16-18 * * *' # GitHub Actions の遅延・未起動に備え JST 1:15〜3:45 に再試行
   workflow_dispatch:        # 手動実行も可能
+
+concurrency:
+  group: db-backup-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   backup:
