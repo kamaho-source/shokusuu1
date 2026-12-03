@@ -172,6 +172,9 @@ jobs:
             # 消さないと、追加した列を ORM が知らず、save で黙って捨てる。セッションは PHP 標準なので消えない。
             docker compose -f "$DEPLOY_PATH/docker/docker-compose.yml" exec -T kamakura-shokusu_web php /var/www/html/kamaho-shokusu/bin/cake cache clear_all
 
+            # tmp / logs を Apache 実行ユーザーのみに書き込み可能にする。
+            bash scripts/prepare_app_runtime_dirs.sh "$WEB_CONTAINER"
+
             # ── アプリ用 .env に環境変数を注入（コンテナの env_file と同じパス） ──
             ENV_FILE="$DEPLOY_PATH/src_web/kamaho-shokusu/.env"
             touch "$ENV_FILE"
