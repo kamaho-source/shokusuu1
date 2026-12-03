@@ -393,7 +393,6 @@ class AiAssistantController extends AppController
         $duration  = microtime(true) - $startedAt;
         $httpCode  = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
 
         Log::info(sprintf(
             'AI Groq call: status=%d duration=%.3fs model=%s',
@@ -503,7 +502,6 @@ class AiAssistantController extends AppController
         $duration   = microtime(true) - $startedAt;
         $httpCode   = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $curlError  = curl_error($ch);
-        curl_close($ch);
 
         Log::info(sprintf(
             'AI Groq stream: status=%d duration=%.3fs model=%s response_length=%d',

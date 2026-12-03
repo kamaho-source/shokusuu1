@@ -15,7 +15,9 @@ declare(strict_types=1);
  * @license   https://opensource.org/licenses/mit-license.php MIT License
  */
 
+use App\Test\Support\SqliteTestDriver;
 use Cake\Core\Configure;
+use Cake\Database\Driver\Sqlite;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\Fixture\SchemaLoader;
 
@@ -40,6 +42,14 @@ Configure::write('debug', false);
 
 if (empty($_SERVER['HTTP_HOST']) && !Configure::read('App.fullBaseUrl')) {
     Configure::write('App.fullBaseUrl', 'http://localhost');
+}
+
+// MySQL の HOUR() を使う集計を SQLite でも検証できるようにする。
+$testConnection = ConnectionManager::getConfig('test');
+if (($testConnection['driver'] ?? null) === Sqlite::class) {
+    $testConnection['driver'] = SqliteTestDriver::class;
+    ConnectionManager::drop('test');
+    ConnectionManager::setConfig('test', $testConnection);
 }
 
 // DebugKit skips settings these connection config if PHP SAPI is CLI / PHPDBG.

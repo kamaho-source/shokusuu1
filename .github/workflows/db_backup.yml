@@ -3,7 +3,13 @@ name: DB Backup
 on:
   schedule:
     - cron: '0 16 * * *'   # JST 1:00 に相当（UTC 16:00）
+    - cron: '15,30,45 16-18 * * *' # GitHub Actions の遅延・未起動に備え JST 1:15〜3:45 に再試行
   workflow_dispatch:        # 手動実行も可能
+
+concurrency:
+  group: db-backup-${{ github.ref }}
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   backup:
@@ -15,13 +21,15 @@ jobs:
     steps:
       - name: SSH into production server and run backup
         id: backup
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.PROD_USER }}
           password: ${{ secrets.PROD_SSH_PASSWORD }}
           port: 22
+          capture_stdout: true
           script: |
+            set -e
             cd ${{ secrets.DEPLOY_PATH }}
             DB_USER=${{ secrets.DB_USER }} \
             DB_PASS=${{ secrets.DB_PASS }} \
@@ -29,7 +37,7 @@ jobs:
             bash scripts/db_backup.sh
 
       - name: Slack Notification on Success
-        if: steps.backup.outcome == 'success'
+        if: steps.backup.outcome == 'success' && contains(steps.backup.outputs.stdout, 'Backup saved:')
         continue-on-error: true
         run: |
           curl -fsSL -X POST "${{ secrets.SLACK_WEBHOOK }}" \

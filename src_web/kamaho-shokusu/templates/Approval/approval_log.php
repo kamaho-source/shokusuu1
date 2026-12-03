@@ -36,7 +36,7 @@ $mealTypes = \App\Domain\ValueObject\MealType::labels(\App\Domain\ValueObject\Me
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if ($logs->isEmpty()): ?>
+                        <?php if ($logs->items()->isEmpty()): ?>
                             <tr>
                                 <td colspan="7" class="text-center py-5 text-muted">承認履歴はありません。</td>
                             </tr>
@@ -64,7 +64,7 @@ $mealTypes = \App\Domain\ValueObject\MealType::labels(\App\Domain\ValueObject\Me
                 </table>
             </div>
         </div>
-        <?php if (!$logs->isEmpty()): ?>
+        <?php if (!$logs->items()->isEmpty()): ?>
             <div class="card-footer bg-white py-3">
                 <nav aria-label="Page navigation">
                     <ul class="pagination pagination-sm justify-content-center mb-0">
