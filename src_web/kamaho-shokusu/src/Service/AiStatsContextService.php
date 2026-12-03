@@ -90,7 +90,7 @@ final class AiStatsContextService
                 'd_reservation_date <=' => $dateTo,
                 $this->countedSql() . ' = 1',
             ])
-            ->group(['i_reservation_type'])
+            ->groupBy(['i_reservation_type'])
             ->disableHydration()
             ->toArray();
 
@@ -127,8 +127,8 @@ final class AiStatsContextService
                 'd_reservation_date <=' => $dateTo,
                 $this->countedSql() . ' = 1',
             ])
-            ->group(['MRoomInfo.i_id_room'])
-            ->orderDesc('total')
+            ->groupBy(['MRoomInfo.i_id_room'])
+            ->orderByDesc('total')
             ->disableHydration()
             ->toArray();
 
@@ -162,8 +162,8 @@ final class AiStatsContextService
                 'd_reservation_date <=' => $dateTo,
                 $this->countedSql() . ' = 1',
             ])
-            ->group(['week_start'])
-            ->orderAsc('week_start')
+            ->groupBy(['week_start'])
+            ->orderByAsc('week_start')
             ->disableHydration()
             ->toArray();
 
@@ -231,7 +231,7 @@ final class AiStatsContextService
                 'd_reservation_date >=' => $dateFrom,
                 'd_reservation_date <=' => $dateTo,
             ])
-            ->group(['i_approval_status'])
+            ->groupBy(['i_approval_status'])
             ->disableHydration()
             ->toArray();
 
@@ -318,7 +318,7 @@ final class AiStatsContextService
                 'd_reservation_date >=' => $dateFrom,
                 'd_reservation_date <=' => $dateTo,
             ])
-            ->group(['i_id_user'])
+            ->groupBy(['i_id_user'])
             ->disableHydration()
             ->toArray();
 
@@ -371,8 +371,8 @@ final class AiStatsContextService
                 'd_reservation_date >=' => $dateFrom,
                 'd_reservation_date <=' => $dateTo,
             ])
-            ->group(['i_id_user'])
-            ->orderDesc('no_eat')
+            ->groupBy(['i_id_user'])
+            ->orderByDesc('no_eat')
             ->disableHydration()
             ->toArray();
 

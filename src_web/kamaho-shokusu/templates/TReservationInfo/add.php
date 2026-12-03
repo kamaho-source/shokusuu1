@@ -23,7 +23,7 @@ $isModal = (string)($this->request->getQuery('modal') ?? '') === '1';
 
 // ✅ 既定の部屋（?room= があれば優先。なければログインユーザーの所属部屋を採用）
 $defaultRoomId = $this->request->getQuery('room') ?? ($user ? $user->get('i_id_room') : null);
-if (!isset($rooms[$defaultRoomId])) {
+if (!isset($rooms[$defaultRoomId ?? ''])) {
     // 所属部屋が rooms に無い場合は先頭要素を既定に（null安全）
     $firstKey = is_array($rooms) && $rooms ? array_key_first($rooms) : null;
     if ($firstKey !== null) {
