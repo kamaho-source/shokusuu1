@@ -32,6 +32,7 @@ jobs:
           port: 22
           capture_stdout: true
           script: |
+            set -e
             cd ${{ secrets.DEPLOY_PATH }}
             bash scripts/apply_room_transfer_schedule.sh kamakura-shokusu_web
             docker exec kamakura-shokusu_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp

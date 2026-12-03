@@ -21,7 +21,7 @@ jobs:
     steps:
       - name: SSH into production server and run backup
         id: backup
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.PROD_USER }}
@@ -29,6 +29,7 @@ jobs:
           port: 22
           capture_stdout: true
           script: |
+            set -e
             cd ${{ secrets.DEPLOY_PATH }}
             DB_USER=${{ secrets.DB_USER }} \
             DB_PASS=${{ secrets.DB_PASS }} \
