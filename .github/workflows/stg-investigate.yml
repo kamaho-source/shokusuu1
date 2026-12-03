@@ -79,9 +79,7 @@ jobs:
 
             echo ""
             echo "=== バッチ実行 ==="
-            docker exec stg_web bash -c "cd /var/www/html/kamaho-shokusu && php bin/cake.php apply_room_transfer_schedule" 2>&1 || true
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
+            bash /home/ubuntu/shokusuu1/scripts/apply_room_transfer_schedule.sh stg_web 2>&1 || true
 
             echo ""
             echo "=== MySQLクエリログ (DATE関連のみ) ==="

@@ -35,8 +35,6 @@ jobs:
             set -e
             cd ${{ secrets.DEPLOY_PATH }}
             bash scripts/apply_room_transfer_schedule.sh kamakura-shokusu_web
-            docker exec kamakura-shokusu_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
-            docker exec kamakura-shokusu_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
 
       - name: Slack Notification on Success
         uses: rtCamp/action-slack-notify@v2
@@ -52,12 +50,12 @@ jobs:
         env:
           SLACK_TITLE: Room Transfer Apply (Production) / Failure
           SLACK_COLOR: danger
-          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [本番] 部屋異動予約の適用に失敗しました😢"
+          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [本番] 部屋異動予約の適用に失敗しました。Actionログと管理画面の失敗理由を確認し、原因を直した後に再試行してください。"
 
   apply-staging:
     name: Apply Room Transfer Schedule (Staging)
     runs-on: ubuntu-latest
-    if: github.event.schedule == '0 15 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '0 15 * * *' || github.event.schedule == '15,30,45 15-17 * * *' || github.event_name == 'workflow_dispatch'
     env:
       SLACK_USERNAME: DeployBot
       SLACK_ICON: https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png
@@ -65,20 +63,22 @@ jobs:
 
     steps:
       - name: SSH into staging server and apply room transfer schedule
+        id: apply
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.STG_HOST }}
           username: ubuntu
           key: ${{ secrets.STG_SSH_PRIVATE_KEY }}
           port: 22
+          capture_stdout: true
           script: |
-            docker exec stg_web bash -c "cd /var/www/html/kamaho-shokusu && php bin/cake.php apply_room_transfer_schedule"
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
+            set -e
+            cd /home/ubuntu/shokusuu1
+            bash scripts/apply_room_transfer_schedule.sh stg_web
 
       - name: Slack Notification on Success
         uses: rtCamp/action-slack-notify@v2
-        if: ${{ success() }}
+        if: "${{ success() && !contains(steps.apply.outputs.stdout, '適用完了: 0件') }}"
         env:
           SLACK_TITLE: Room Transfer Apply (Staging) / Success
           SLACK_COLOR: good
@@ -90,4 +90,4 @@ jobs:
         env:
           SLACK_TITLE: Room Transfer Apply (Staging) / Failure
           SLACK_COLOR: danger
-          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [ステージング] 部屋異動予約の適用に失敗しました😢"
+          SLACK_MESSAGE: "<@${{ secrets.SLACK_MENTION_USER_ID }}> [ステージング] 部屋異動予約の適用に失敗しました。Actionログと管理画面の失敗理由を確認し、原因を直した後に再試行してください。"
