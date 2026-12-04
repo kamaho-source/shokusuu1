@@ -253,10 +253,6 @@ jobs:
               echo "[Composer] composer.lock unchanged — skipping install"
             fi
 
-            # ── tmp ディレクトリのパーミッション修正 ────────────────────────
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/tmp
-            docker exec stg_web chmod -R 777 /var/www/html/kamaho-shokusu/logs
-
             # ── plugins.php が存在しない場合は生成 ───────────────────────────
             docker exec stg_web bash -c \
               "[ -f /var/www/html/kamaho-shokusu/config/plugins.php ] || \
@@ -309,6 +305,9 @@ jobs:
 
             # ── キャッシュクリア ────────────────────────────────────────────
             docker exec stg_web php /var/www/html/kamaho-shokusu/bin/cake cache clear_all || true
+
+            # tmp / logs を Apache 実行ユーザーのみに書き込み可能にする。
+            bash /home/ubuntu/shokusuu1/scripts/prepare_app_runtime_dirs.sh stg_web
 
             echo "✅ Staging deployed: $(git rev-parse --short HEAD) @ $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 

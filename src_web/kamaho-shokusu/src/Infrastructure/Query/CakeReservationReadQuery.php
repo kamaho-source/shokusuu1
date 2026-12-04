@@ -173,7 +173,7 @@ final class CakeReservationReadQuery implements ReservationReadQueryInterface
                 ->enableAutoFields(false)
                 ->select([
                     'max_dt' => $snapshotQuery->func()->max(
-                        $snapshotQuery->newExpr('COALESCE(dt_update, dt_create)'),
+                        $snapshotQuery->expr('COALESCE(dt_update, dt_create)'),
                         // 型を渡さないと float 扱いになり '2026-10-24 15:04:05' が 2026 になる（年が同じだと競合を検出できない）
                         ['string']
                     )
@@ -226,7 +226,7 @@ final class CakeReservationReadQuery implements ReservationReadQueryInterface
             ->select([
                 'd_reservation_date',
                 'max_dt' => $snapshotQuery->func()->max(
-                    $snapshotQuery->newExpr('COALESCE(dt_update, dt_create)'),
+                    $snapshotQuery->expr('COALESCE(dt_update, dt_create)'),
                     // 型を渡さないと float 扱いになり '2026-10-24 15:04:05' が 2026 になる（年が同じだと競合を検出できない）
                     ['string']
                 )
@@ -235,7 +235,7 @@ final class CakeReservationReadQuery implements ReservationReadQueryInterface
                 'i_id_room' => $roomId,
                 'd_reservation_date IN' => $dates,
             ])
-            ->group(['d_reservation_date'])
+            ->groupBy(['d_reservation_date'])
             ->all();
 
         $map = [];

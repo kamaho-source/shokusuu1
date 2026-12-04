@@ -115,7 +115,6 @@ final class GroqClient
         $duration   = microtime(true) - $startedAt;
         $httpCode   = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $curlError  = curl_error($ch);
-        curl_close($ch);
 
         // 末尾に保留していた未確定分を確定・サニタイズして出力する
         $tail = self::drainSanitized($emitBuffer, true);

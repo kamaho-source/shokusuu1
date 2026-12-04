@@ -73,7 +73,7 @@ class MRoomInfoController extends AppController
     public function view($id = null)
     {
         // ID なしは見つからない（404）。null のまま渡すと InvalidPrimaryKeyException で 500 になる
-        $mRoomInfo = $this->MRoomInfo->get((int)$id, ['contain' => ['MUserGroup']]);
+        $mRoomInfo = $this->MRoomInfo->get((int)$id, contain: ['MUserGroup']);
         try {
             $this->Authorization->authorize($mRoomInfo, 'view');
         } catch (ForbiddenException $e) {
