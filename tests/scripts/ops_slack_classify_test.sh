@@ -59,7 +59,7 @@ run_case "backup new dump (retry cron)" \
   true "新規作成"
 
 run_case "backup already complete on primary" \
-  backup schedule "0 16 * * *" \
+  backup schedule "37 16 * * *" \
   $'Today\'s backup is already complete: /home/ubuntu/backups/shokusu/dump_261204.sql\nOld backups cleaned up.' \
   true "当日分は既存"
 
@@ -74,7 +74,7 @@ run_case "backup already complete on manual" \
   true "当日分は既存"
 
 run_case "backup unknown success stdout" \
-  backup schedule "0 16 * * *" \
+  backup schedule "37 16 * * *" \
   $'something unexpected but exit 0' \
   true "成功しました"
 
@@ -85,7 +85,7 @@ run_case "transfer applied N>0 on retry" \
   true "2件"
 
 run_case "transfer 0 on primary" \
-  room_transfer schedule "0 15 * * *" \
+  room_transfer schedule "17 15 * * *" \
   $'Starting...\n適用完了: 0件\ndone' \
   true "適用0件"
 
@@ -100,9 +100,23 @@ run_case "transfer 0 on manual" \
   true "適用0件"
 
 run_case "transfer missing count on primary" \
-  room_transfer schedule "0 15 * * *" \
+  room_transfer schedule "17 15 * * *" \
   $'completed without marker' \
   true "成功しました"
+
+# --- ワークフローの本体 cron と判定スクリプトの対応 ---
+# 本体の時刻を変えたのに判定が古いままだと、本体の実行が再試行と誤判定され、成功の連絡が沈黙する。
+wf_primary_cron() {
+  grep -m1 'cron:' "$ROOT/.github/workflows/$1" | sed -E "s/.*cron: '([^']+)'.*/\1/"
+}
+run_case "backup: db_backup.yml の本体 cron は本体として扱われる" \
+  backup schedule "$(wf_primary_cron db_backup.yml)" \
+  $'Today\'s backup is already complete: /tmp/dump.sql\nOld backups cleaned up.' \
+  true "当日分は既存"
+run_case "transfer: room_transfer_apply.yml の本体 cron は本体として扱われる" \
+  room_transfer schedule "$(wf_primary_cron room_transfer_apply.yml)" \
+  $'Starting...\n適用完了: 0件\ndone' \
+  true "適用0件"
 
 echo
 echo "passed=$PASS failed=$FAIL"

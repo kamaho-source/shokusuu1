@@ -16,8 +16,8 @@
 
 | ジョブ | Workflow | 本体 cron（UTC） |
 |--------|----------|------------------|
-| DBバックアップ | `.github/workflows/db_backup.yml` | `0 16 * * *`（JST 1:00） |
-| 部屋異動適用 | `.github/workflows/room_transfer_apply.yml` | `0 15 * * *`（JST 0:00） |
+| DBバックアップ | `.github/workflows/db_backup.yml` | `37 16 * * *`（JST 1:37） |
+| 部屋異動適用 | `.github/workflows/room_transfer_apply.yml` | `17 15 * * *`（JST 0:17） |
 
 どちらも `workflow_dispatch` で手動実行できる。
 

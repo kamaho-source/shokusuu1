@@ -59,12 +59,12 @@ is_primary_or_manual() {
   fi
   case "$JOB" in
     backup)
-      # db_backup.yml の本体: UTC 16:00 = JST 1:00
-      [ "$SCHEDULE_CRON" = "0 16 * * *" ]
+      # db_backup.yml の本体: UTC 16:37 = JST 1:37
+      [ "$SCHEDULE_CRON" = "37 16 * * *" ]
       ;;
     room_transfer)
-      # room_transfer_apply.yml の本体: UTC 15:00 = JST 0:00
-      [ "$SCHEDULE_CRON" = "0 15 * * *" ]
+      # room_transfer_apply.yml の本体: UTC 15:17 = JST 0:17
+      [ "$SCHEDULE_CRON" = "17 15 * * *" ]
       ;;
     *)
       return 1

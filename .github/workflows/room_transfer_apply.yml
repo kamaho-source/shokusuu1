@@ -2,7 +2,7 @@ name: Apply Room Transfer Schedule
 
 on:
   schedule:
-    - cron: '0 15 * * *'   # 毎日 JST 0:00 に実行（UTC 15:00）
+    - cron: '17 15 * * *'  # 毎日 JST 0:17（UTC 15:17）
     - cron: '15,30,45 15-17 * * *' # GitHub Actions の遅延・未起動に備え JST 0:15〜2:45 に再試行
   workflow_dispatch:         # 手動実行も可能
 
@@ -111,7 +111,7 @@ jobs:
   apply-staging:
     name: Apply Room Transfer Schedule (Staging)
     runs-on: ubuntu-latest
-    if: github.event.schedule == '0 15 * * *' || github.event.schedule == '15,30,45 15-17 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 15 * * *' || github.event.schedule == '15,30,45 15-17 * * *' || github.event_name == 'workflow_dispatch'
 
     steps:
       - name: Checkout repository
