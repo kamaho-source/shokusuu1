@@ -7,6 +7,8 @@ use App\Application\AI\AiUserRole;
 use App\Application\AI\SystemPromptProviderInterface;
 use App\Domain\ValueObject\UserRole;
 use App\Infrastructure\AI\GroqClient;
+use App\Infrastructure\AI\PersonalNameMasker;
+use App\Infrastructure\AI\UserTokenizer;
 use App\Service\AuditLogService;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\InternalErrorException;
@@ -26,6 +28,8 @@ class AiAssistantController extends AppController
     private const AI_MODEL            = 'openai/gpt-oss-120b';
     private const AI_ENDPOINT         = 'https://api.groq.com/openai/v1/chat/completions';
     private const MESSAGE_LIMIT       = 20;
+    /** サニタイズ時のメッセージ本文最大文字数 */
+    private const CONTENT_MAX_LENGTH  = 2000;
     /** 接続確立までの上限秒数（全体タイムアウトとは別に短く制限する） */
     private const CONNECT_TIMEOUT_SEC = 10;
     /** レート制限（429）時にユーザーへ返すメッセージ */
@@ -34,8 +38,11 @@ class AiAssistantController extends AppController
     private const LOG_QUESTION_MAX    = 2000;
     private const LOG_ANSWER_MAX      = 4000;
 
+    private ?PersonalNameMasker $nameMasker = null;
+
     public function __construct(
         private readonly SystemPromptProviderInterface $systemPromptProvider,
+        private readonly UserTokenizer $userTokenizer,
         ?ServerRequest $request = null,
         ?string $name = null,
     ) {
@@ -63,7 +70,7 @@ class AiAssistantController extends AppController
         $question = $this->request->getData('question');
         $context  = $this->request->getData('context');
 
-        if (empty($question)) {
+        if (empty($question) || !is_string($question)) {
             throw new BadRequestException('質問内容が空です。');
         }
 
@@ -73,8 +80,11 @@ class AiAssistantController extends AppController
             throw new InternalErrorException('AI機能の設定が不十分です。');
         }
 
-        $prompt = $this->buildPrompt($question, $context);
-        $role   = $this->resolveAiUserRole();
+        $masker         = $this->nameMasker();
+        $maskedQuestion = $masker->mask($question);
+        $maskedContext  = is_string($context) && $context !== '' ? $masker->mask($context) : null;
+        $prompt         = $this->buildPrompt($maskedQuestion, $maskedContext);
+        $role           = $this->resolveAiUserRole();
 
         $identity     = $this->request->getAttribute('identity');
         $actorName    = (string)($identity?->get('c_user_name') ?? 'unknown');
@@ -96,7 +106,7 @@ class AiAssistantController extends AppController
                 null,
                 null,
                 [
-                    'question' => mb_substr((string)$question, 0, self::LOG_QUESTION_MAX),
+                    'question' => mb_substr($maskedQuestion, 0, self::LOG_QUESTION_MAX),
                     'answer'   => mb_substr((string)$answer, 0, self::LOG_ANSWER_MAX),
                     'role'     => $role,
                 ],
@@ -117,7 +127,7 @@ class AiAssistantController extends AppController
                 null,
                 null,
                 [
-                    'question' => mb_substr((string)$question, 0, self::LOG_QUESTION_MAX),
+                    'question' => mb_substr($maskedQuestion, 0, self::LOG_QUESTION_MAX),
                     'error'    => mb_substr($e->getMessage(), 0, 500),
                     'role'     => $role,
                 ],
@@ -242,8 +252,17 @@ class AiAssistantController extends AppController
             $suggestions = ($json !== false) ? (json_decode($json, true) ?? []) : [];
         }
 
+        $maps = $this->nameMasker()->displayMaps();
+
+        // サジェストと同時にトークン⇔氏名マップを返す（別エンドポイントを増やさず、
+        // 画面側は1回の取得でマスク／表示復元できる）
         return $this->response->withType('application/json')
-            ->withStringBody(json_encode(['ok' => true, 'suggestions' => $suggestions]));
+            ->withStringBody((string)json_encode([
+                'ok'          => true,
+                'suggestions' => $suggestions,
+                'userMap'     => $maps['userMap'],
+                'roomMap'     => $maps['roomMap'],
+            ], JSON_UNESCAPED_UNICODE));
     }
 
     /**
@@ -336,11 +355,14 @@ class AiAssistantController extends AppController
     /**
      * メッセージ配列を検証・サニタイズして返す。
      *
+     * user ロールは既知名前をトークン化し、個人情報が外部AIへ渡らないようにする。
+     *
      * @param array<mixed> $messages
      * @return list<array{role: string, content: string}>
      */
     private function sanitizeMessages(array $messages): array
     {
+        $masker    = $this->nameMasker();
         $sanitized = [];
         foreach (array_slice($messages, -self::MESSAGE_LIMIT) as $msg) {
             if (!is_array($msg)) {
@@ -354,10 +376,38 @@ class AiAssistantController extends AppController
             if (!is_string($msgContent) || $msgContent === '') {
                 continue;
             }
-            $sanitized[] = ['role' => $msgRole, 'content' => $msgContent];
+            $content = mb_substr($msgContent, 0, self::CONTENT_MAX_LENGTH);
+            if ($msgRole === 'user') {
+                $content = $masker->mask($content);
+            }
+            $sanitized[] = ['role' => $msgRole, 'content' => $content];
         }
 
         return $sanitized;
+    }
+
+    /**
+     * 氏名・部屋名マスク用のヘルパーを（リクエスト内で）1度だけ組み立てる。
+     */
+    private function nameMasker(): PersonalNameMasker
+    {
+        if ($this->nameMasker !== null) {
+            return $this->nameMasker;
+        }
+
+        $users = $this->fetchTable('MUserInfo')->find('list', [
+            'keyField'   => 'i_id_user',
+            'valueField' => 'c_user_name',
+        ])->where(['i_del_flag' => 0])->toArray();
+
+        $rooms = $this->fetchTable('MRoomInfo')->find('list', [
+            'keyField'   => 'i_id_room',
+            'valueField' => 'c_room_name',
+        ])->toArray();
+
+        $this->nameMasker = PersonalNameMasker::fromNameLists($this->userTokenizer, $users, $rooms);
+
+        return $this->nameMasker;
     }
 
     /**

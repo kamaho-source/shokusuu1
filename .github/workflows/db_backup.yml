@@ -2,7 +2,7 @@ name: DB Backup
 
 on:
   schedule:
-    - cron: '0 16 * * *'   # JST 1:00 に相当（UTC 16:00）
+    - cron: '37 16 * * *'  # 毎日 JST 1:37（UTC 16:37）
     - cron: '15,30,45 16-18 * * *' # GitHub Actions の遅延・未起動に備え JST 1:15〜3:45 に再試行
   workflow_dispatch:        # 手動実行も可能
 
@@ -10,6 +10,10 @@ concurrency:
   group: db-backup-${{ github.ref }}
   queue: max
   cancel-in-progress: false
+
+# Slack 通知方針: docs/ops-scheduled-slack.md / scripts/ops_slack_classify.sh（#1037）
+# - 失敗: 必ずメンション
+# - 成功: 本体 cron または手動はハートビート。再試行で already complete のみのときは送らない
 
 jobs:
   backup:
@@ -19,6 +23,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: SSH into production server and run backup
         id: backup
         uses: appleboy/ssh-action@v1.2.2
@@ -36,22 +43,46 @@ jobs:
             BACKUP_DIR=${{ secrets.BACKUP_DIR || '/home/ubuntu/backups/shokusu' }} \
             bash scripts/db_backup.sh
 
-      - name: Slack Notification on Success
-        if: steps.backup.outcome == 'success' && contains(steps.backup.outputs.stdout, 'Backup saved:')
-        continue-on-error: true
+      - name: Classify Slack success notification
+        id: slack_classify
+        if: steps.backup.outcome == 'success'
+        env:
+          BACKUP_STDOUT: ${{ steps.backup.outputs.stdout }}
         run: |
-          curl -fsSL -X POST "${{ secrets.SLACK_WEBHOOK }}" \
+          set -euo pipefail
+          chmod +x scripts/ops_slack_classify.sh
+          printf '%s\n' "$BACKUP_STDOUT" | scripts/ops_slack_classify.sh \
+            backup \
+            "${{ github.event_name }}" \
+            "${{ github.event.schedule }}" \
+            | tee -a "$GITHUB_OUTPUT"
+
+      - name: Slack Notification on Success
+        if: steps.backup.outcome == 'success' && steps.slack_classify.outputs.should_notify == 'true'
+        continue-on-error: true
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+          SLACK_TITLE: ${{ steps.slack_classify.outputs.title }}
+          SLACK_TEXT: ${{ steps.slack_classify.outputs.text }}
+        run: |
+          set -euo pipefail
+          payload=$(python3 - <<'PY'
+          import json, os
+          print(json.dumps({
+            "username": "DeployBot",
+            "icon_url": "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png",
+            "attachments": [{
+              "color": "good",
+              "title": os.environ["SLACK_TITLE"],
+              "text": os.environ["SLACK_TEXT"],
+              "footer": "GitHub Actions"
+            }]
+          }, ensure_ascii=False))
+          PY
+          )
+          curl -fsSL -X POST "$SLACK_WEBHOOK" \
             -H 'Content-type: application/json' \
-            -d '{
-              "username": "DeployBot",
-              "icon_url": "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png",
-              "attachments": [{
-                "color": "good",
-                "title": "DB Backup / Success",
-                "text": "DBバックアップ完了しました :white_check_mark:",
-                "footer": "GitHub Actions"
-              }]
-            }'
+            -d "$payload"
 
       - name: Slack Notification on Failure
         if: steps.backup.outcome == 'failure'
