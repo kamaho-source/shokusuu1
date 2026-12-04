@@ -84,7 +84,8 @@ final class PersonalNameMasker
             return $content;
         }
 
-        $names = array_keys($nameToToken);
+        // 数字だけの氏名・部屋名（"101" など）は、配列のキーにすると整数に変わる。文字列に戻して比べる
+        $names = array_map('strval', array_keys($nameToToken));
         usort($names, static fn(string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
         foreach ($names as $name) {
             if (str_contains($content, $name)) {
