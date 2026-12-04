@@ -44,6 +44,22 @@ final class PersonalNameMaskerTest extends TestCase
         );
     }
 
+    public function testMask_handlesNumericOnlyNames(): void
+    {
+        // 数字だけの名前は配列のキーが整数になり、以前は TypeError で AI の質問が 500 になっていた
+        $tok = new UserTokenizer('test-salt');
+        $masker = PersonalNameMasker::fromNameLists(
+            $tok,
+            [1 => '2026'],
+            [10 => '101']
+        );
+
+        $this->assertSame(
+            '[R:' . $tok->tokenize(10) . ']号室の[U:' . $tok->tokenize(1) . ']',
+            $masker->mask('101号室の2026')
+        );
+    }
+
     public function testDisplayMaps_areInverted(): void
     {
         $tok = new UserTokenizer('test-salt');
