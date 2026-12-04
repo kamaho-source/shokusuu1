@@ -497,27 +497,22 @@ class AiAssistantControllerTest extends TestCase
         $this->assertStringContainsString('通信エラーが発生しました。', $out);
     }
 
-    // ---- privacyMaps / 氏名マスキング ----
+    // ---- suggestions のマップ / 氏名マスキング ----
 
-    public function testPrivacyMaps_returnsTokenMapsWithoutInternalIds(): void
+    public function testSuggestions_includesTokenMapsWithoutInternalIds(): void
     {
         $this->login(0);
-        $this->get('/AiAssistant/privacyMaps');
+        $this->get('/AiAssistant/suggestions');
 
         $this->assertResponseOk();
         $body = json_decode((string)$this->_response->getBody(), true);
         $this->assertTrue($body['ok']);
+        $this->assertArrayHasKey('suggestions', $body);
         $tokenizer = new UserTokenizer();
         $this->assertSame('管理者ユーザー', $body['userMap'][$tokenizer->tokenize(1)]);
         $this->assertArrayNotHasKey(1, $body['userMap']);
         $this->assertArrayNotHasKey($tokenizer->tokenize(6), $body['userMap']);
         $this->assertArrayHasKey($tokenizer->tokenize(1), $body['roomMap']);
-    }
-
-    public function testPrivacyMaps_notLoggedIn_redirects(): void
-    {
-        $this->get('/AiAssistant/privacyMaps');
-        $this->assertRedirectContains('login');
     }
 
     public function testSanitizeMessages_masksNamesOnlyInUserMessages(): void

@@ -252,29 +252,16 @@ class AiAssistantController extends AppController
             $suggestions = ($json !== false) ? (json_decode($json, true) ?? []) : [];
         }
 
-        return $this->response->withType('application/json')
-            ->withStringBody(json_encode(['ok' => true, 'suggestions' => $suggestions]));
-    }
-
-    /**
-     * 画面側でトークン⇔氏名を相互変換するためのマップを返す。
-     *
-     * 氏名・部屋名は外部AIへ送らず、表示時のみ実名へ戻すために使う。
-     *
-     * @return Response
-     */
-    public function privacyMaps(): Response
-    {
-        $this->request->allowMethod(['get']);
-        $this->Authorization->authorize($this, 'privacyMaps');
-
         $maps = $this->nameMasker()->displayMaps();
 
+        // サジェストと同時にトークン⇔氏名マップを返す（別エンドポイントを増やさず、
+        // 画面側は1回の取得でマスク／表示復元できる）
         return $this->response->withType('application/json')
-            ->withStringBody(json_encode([
-                'ok'      => true,
-                'userMap' => $maps['userMap'],
-                'roomMap' => $maps['roomMap'],
+            ->withStringBody((string)json_encode([
+                'ok'          => true,
+                'suggestions' => $suggestions,
+                'userMap'     => $maps['userMap'],
+                'roomMap'     => $maps['roomMap'],
             ], JSON_UNESCAPED_UNICODE));
     }
 

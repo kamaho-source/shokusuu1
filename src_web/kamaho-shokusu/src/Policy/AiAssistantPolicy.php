@@ -38,12 +38,4 @@ class AiAssistantPolicy
     {
         return true;
     }
-
-    /**
-     * プライバシーマップ（氏名・部屋名のトークン対応）取得を許可する。ログインしていれば許可する。
-     */
-    public function canPrivacyMaps(IdentityInterface $user, $resource): bool
-    {
-        return true;
-    }
 }

@@ -13,14 +13,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // 会話履歴（マルチターン）。AIへ送る内容はトークン化したまま保持する
     let conversationMessages = [];
     let suggestionsLoaded    = false;
-    let privacyMapsLoaded    = false;
     let userMap              = {};
     let roomMap              = {};
 
     const csrfToken      = (document.querySelector('meta[name="csrfToken"]') || {}).content || '';
     const askStreamUrl   = window.AI_ASSISTANT_STREAM_URL || '/AiAssistant/askStream';
     const suggestUrl     = window.AI_ASSISTANT_SUGGEST_URL || '/AiAssistant/suggestions';
-    const privacyMapUrl  = window.AI_ASSISTANT_PRIVACY_MAP_URL || '/AiAssistant/privacyMaps';
     const feedbackUrl    = window.AI_ASSISTANT_FEEDBACK_URL || '/AiAssistant/feedback';
     const appBase        = (window.AI_ASSISTANT_BASE_URL || '').replace(/\/$/, '');
 
@@ -31,7 +29,6 @@ document.addEventListener('DOMContentLoaded', function() {
             aiQuestion.focus();
             scrollToBottom();
             if (!suggestionsLoaded) loadSuggestions();
-            if (!privacyMapsLoaded) loadPrivacyMaps();
         }
     });
 
@@ -46,21 +43,6 @@ document.addEventListener('DOMContentLoaded', function() {
             aiPanel.classList.remove('show');
         }
     });
-
-    // ── プライバシーマップ（氏名・部屋名のトークン対応） ───────
-    function loadPrivacyMaps() {
-        privacyMapsLoaded = true;
-        fetch(privacyMapUrl, {
-            headers: { 'X-CSRF-Token': csrfToken, 'X-Requested-With': 'XMLHttpRequest' }
-        })
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
-            if (!data || !data.ok) return;
-            userMap = data.userMap || {};
-            roomMap = data.roomMap || {};
-        })
-        .catch(() => {/* マップ取得失敗時はマスクなしで継続 */});
-    }
 
     /** 表示用: [U:…] / [R:…] を実名へ戻す */
     function resolveTokens(text) {
@@ -101,7 +83,11 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .then(r => r.ok ? r.json() : null)
         .then(data => {
-            if (!data || !Array.isArray(data.suggestions) || data.suggestions.length === 0) return;
+            if (!data) return;
+            // 氏名・部屋名マップはサジェストAPIと同レスポンスで受け取る
+            userMap = data.userMap || {};
+            roomMap = data.roomMap || {};
+            if (!Array.isArray(data.suggestions) || data.suggestions.length === 0) return;
             renderSuggestions(data.suggestions);
         })
         .catch(() => {/* サジェスト取得失敗はサイレント */});

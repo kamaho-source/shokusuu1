@@ -23,7 +23,6 @@ class AiAssistantPolicyTest extends TestCase
         $this->assertTrue($policy->canAskStream($user, $res));
         $this->assertTrue($policy->canSuggestions($user, $res));
         $this->assertTrue($policy->canFeedback($user, $res));
-        $this->assertTrue($policy->canPrivacyMaps($user, $res));
     }
 
     /**

@@ -19,12 +19,11 @@
     <?= $this->Html->css('layout-header.css') ?>
     <?= $this->Html->script('api_response.js') ?>
     <script>
-        window.AI_ASSISTANT_ASK_URL         = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'ask']) ?>';
-        window.AI_ASSISTANT_STREAM_URL      = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'askStream']) ?>';
-        window.AI_ASSISTANT_SUGGEST_URL     = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'suggestions']) ?>';
-        window.AI_ASSISTANT_PRIVACY_MAP_URL = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'privacyMaps']) ?>';
-        window.AI_ASSISTANT_FEEDBACK_URL    = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'feedback']) ?>';
-        window.AI_ASSISTANT_BASE_URL        = '<?= rtrim($this->Url->build('/'), '/') ?>';
+        window.AI_ASSISTANT_ASK_URL      = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'ask']) ?>';
+        window.AI_ASSISTANT_STREAM_URL   = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'askStream']) ?>';
+        window.AI_ASSISTANT_SUGGEST_URL  = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'suggestions']) ?>';
+        window.AI_ASSISTANT_FEEDBACK_URL = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'feedback']) ?>';
+        window.AI_ASSISTANT_BASE_URL     = '<?= rtrim($this->Url->build('/'), '/') ?>';
     </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <?= $this->fetch('meta') ?>
