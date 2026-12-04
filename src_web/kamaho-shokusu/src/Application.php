@@ -316,6 +316,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
 
         $container->add(AiAssistantController::class)
             ->addArgument(SystemPromptProviderInterface::class)
+            ->addArgument(UserTokenizer::class)
             ->addArgument(ServerRequest::class);
 
         $container->add(RoomUsageQueryInterface::class, static fn() => new CakeRoomUsageQuery($clock()));

@@ -10,15 +10,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (!aiButton || !aiPanel) return;
 
-    // 会話履歴（マルチターン）
+    // 会話履歴（マルチターン）。AIへ送る内容はトークン化したまま保持する
     let conversationMessages = [];
     let suggestionsLoaded    = false;
+    let privacyMapsLoaded    = false;
+    let userMap              = {};
+    let roomMap              = {};
 
-    const csrfToken    = (document.querySelector('meta[name="csrfToken"]') || {}).content || '';
-    const askStreamUrl = window.AI_ASSISTANT_STREAM_URL || '/AiAssistant/askStream';
-    const suggestUrl   = window.AI_ASSISTANT_SUGGEST_URL || '/AiAssistant/suggestions';
-    const feedbackUrl  = window.AI_ASSISTANT_FEEDBACK_URL || '/AiAssistant/feedback';
-    const appBase      = (window.AI_ASSISTANT_BASE_URL || '').replace(/\/$/, '');
+    const csrfToken      = (document.querySelector('meta[name="csrfToken"]') || {}).content || '';
+    const askStreamUrl   = window.AI_ASSISTANT_STREAM_URL || '/AiAssistant/askStream';
+    const suggestUrl     = window.AI_ASSISTANT_SUGGEST_URL || '/AiAssistant/suggestions';
+    const privacyMapUrl  = window.AI_ASSISTANT_PRIVACY_MAP_URL || '/AiAssistant/privacyMaps';
+    const feedbackUrl    = window.AI_ASSISTANT_FEEDBACK_URL || '/AiAssistant/feedback';
+    const appBase        = (window.AI_ASSISTANT_BASE_URL || '').replace(/\/$/, '');
 
     // ── パネル開閉 ─────────────────────────────────────────────
     aiButton.addEventListener('click', function() {
@@ -27,6 +31,7 @@ document.addEventListener('DOMContentLoaded', function() {
             aiQuestion.focus();
             scrollToBottom();
             if (!suggestionsLoaded) loadSuggestions();
+            if (!privacyMapsLoaded) loadPrivacyMaps();
         }
     });
 
@@ -41,6 +46,52 @@ document.addEventListener('DOMContentLoaded', function() {
             aiPanel.classList.remove('show');
         }
     });
+
+    // ── プライバシーマップ（氏名・部屋名のトークン対応） ───────
+    function loadPrivacyMaps() {
+        privacyMapsLoaded = true;
+        fetch(privacyMapUrl, {
+            headers: { 'X-CSRF-Token': csrfToken, 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (!data || !data.ok) return;
+            userMap = data.userMap || {};
+            roomMap = data.roomMap || {};
+        })
+        .catch(() => {/* マップ取得失敗時はマスクなしで継続 */});
+    }
+
+    /** 表示用: [U:…] / [R:…] を実名へ戻す */
+    function resolveTokens(text) {
+        text = String(text).replace(/\[U:([0-9a-f]+)\]/g, function(match, token) {
+            return Object.prototype.hasOwnProperty.call(userMap, token) ? userMap[token] : match;
+        });
+        text = text.replace(/\[R:([0-9a-f]+)\]/g, function(match, token) {
+            return Object.prototype.hasOwnProperty.call(roomMap, token) ? roomMap[token] : match;
+        });
+        return text;
+    }
+
+    /** 送信用: 既知名前・部屋名をトークンへ置換（外部AIへ実名を出さない） */
+    function maskPersonalNames(text) {
+        let masked = String(text);
+        const entries = [];
+        Object.keys(userMap).forEach(function(token) {
+            if (userMap[token]) entries.push({ token: token, name: userMap[token], prefix: 'U' });
+        });
+        Object.keys(roomMap).forEach(function(token) {
+            if (roomMap[token]) entries.push({ token: token, name: roomMap[token], prefix: 'R' });
+        });
+        entries.sort(function(a, b) { return b.name.length - a.name.length; });
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            if (masked.indexOf(entry.name) !== -1) {
+                masked = masked.split(entry.name).join('[' + entry.prefix + ':' + entry.token + ']');
+            }
+        }
+        return masked;
+    }
 
     // ── サジェスト質問の読み込み ──────────────────────────────
     function loadSuggestions() {
@@ -89,7 +140,7 @@ document.addEventListener('DOMContentLoaded', function() {
         aiQuestion.value = '';
 
         const isFirstTurn = conversationMessages.length === 0;
-        const userContent = buildUserContent(question, isFirstTurn);
+        const userContent = maskPersonalNames(buildUserContent(question, isFirstTurn));
 
         conversationMessages.push({ role: 'user', content: userContent });
 
@@ -152,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         if (parsed.content) {
                             fullAnswer += parsed.content;
-                            contentEl.innerHTML = formatAnswer(fullAnswer);
+                            renderAssistant(contentEl, fullAnswer);
                             scrollToBottom();
                         }
                     }
@@ -240,22 +291,27 @@ document.addEventListener('DOMContentLoaded', function() {
         return div;
     }
 
-    function formatAnswer(text) {
-        const escaped = escHtml(text);
-        const linked  = escaped.replace(
-            /(https?:\/\/[^\s<]+|\[([^\]]+)\]\(([^)]+)\))/g,
-            function(match, url, label, path) {
-                if (url && !label) {
-                    return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>';
+    /**
+     * AI回答をMarkdownとして描画する。
+     * 外部AIの出力は信頼できないため、必ずDOMPurifyでサニタイズしてから挿入する。
+     * ライブラリ未読込時はプレーンテキスト＋改行表示にフォールバックする。
+     */
+    function renderAssistant(contentEl, text) {
+        const display = resolveTokens(text);
+        if (window.marked && window.DOMPurify) {
+            contentEl.classList.add('md');
+            // 相対パスの Markdown リンク [label](/path) にアプリベースパスを付与
+            const linked = display.replace(
+                /\[([^\]]+)\]\((\/[^)\s]+)\)/g,
+                function(_m, label, path) {
+                    return '[' + label + '](' + appBase + path + ')';
                 }
-                if (label && path) {
-                    const href = path.startsWith('/') ? appBase + path : path;
-                    return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
-                }
-                return match;
-            }
-        );
-        return linked.replace(/\n/g, '<br>');
+            );
+            contentEl.innerHTML = window.DOMPurify.sanitize(window.marked.parse(linked));
+            return;
+        }
+        contentEl.classList.remove('md');
+        contentEl.innerHTML = escHtml(display).replace(/\n/g, '<br>');
     }
 
     function escHtml(str) {

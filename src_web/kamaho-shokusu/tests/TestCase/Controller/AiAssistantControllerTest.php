@@ -3,7 +3,11 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Application\AI\SystemPromptProviderInterface;
+use App\Controller\AiAssistantController;
+use App\Infrastructure\AI\UserTokenizer;
 use App\Test\TestCase\Infrastructure\AI\CurlFake;
+use Cake\Http\ServerRequest;
 use Cake\ORM\TableRegistry;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -20,7 +24,7 @@ class AiAssistantControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    protected array $fixtures = ['app.TAuditLog', 'app.MUserInfo'];
+    protected array $fixtures = ['app.TAuditLog', 'app.MUserInfo', 'app.MRoomInfo'];
 
     private string|false $origKey = false;
 
@@ -397,10 +401,7 @@ class AiAssistantControllerTest extends TestCase
      */
     private function stream(): array
     {
-        $c = new \App\Controller\AiAssistantController(
-            new \App\Infrastructure\AI\SystemPromptProvider(),
-            new \Cake\Http\ServerRequest()
-        );
+        $c = $this->controller(new UserTokenizer('test-salt'));
         $full = '';
         $args = [[['role' => 'user', 'content' => 'hi']], 'test-key', &$full];
         ob_start();
@@ -411,6 +412,24 @@ class AiAssistantControllerTest extends TestCase
         }
 
         return [$ok, $out, $full];
+    }
+
+    private function controller(?UserTokenizer $tokenizer = null): AiAssistantController
+    {
+        return new AiAssistantController(
+            $this->createMock(SystemPromptProviderInterface::class),
+            $tokenizer ?? new UserTokenizer('test-salt'),
+            new ServerRequest()
+        );
+    }
+
+    /**
+     * @param list<mixed> $messages
+     * @return list<array{role: string, content: string}>
+     */
+    private function sanitize(AiAssistantController $c, array $messages): array
+    {
+        return (new \ReflectionMethod($c, 'sanitizeMessages'))->invoke($c, $messages);
     }
 
     private static function sse(string $content): string
@@ -476,5 +495,72 @@ class AiAssistantControllerTest extends TestCase
 
         $this->assertFalse($ok);
         $this->assertStringContainsString('通信エラーが発生しました。', $out);
+    }
+
+    // ---- privacyMaps / 氏名マスキング ----
+
+    public function testPrivacyMaps_returnsTokenMapsWithoutInternalIds(): void
+    {
+        $this->login(0);
+        $this->get('/AiAssistant/privacyMaps');
+
+        $this->assertResponseOk();
+        $body = json_decode((string)$this->_response->getBody(), true);
+        $this->assertTrue($body['ok']);
+        $tokenizer = new UserTokenizer();
+        $this->assertSame('管理者ユーザー', $body['userMap'][$tokenizer->tokenize(1)]);
+        $this->assertArrayNotHasKey(1, $body['userMap']);
+        $this->assertArrayNotHasKey($tokenizer->tokenize(6), $body['userMap']);
+        $this->assertArrayHasKey($tokenizer->tokenize(1), $body['roomMap']);
+    }
+
+    public function testPrivacyMaps_notLoggedIn_redirects(): void
+    {
+        $this->get('/AiAssistant/privacyMaps');
+        $this->assertRedirectContains('login');
+    }
+
+    public function testSanitizeMessages_masksNamesOnlyInUserMessages(): void
+    {
+        TableRegistry::getTableLocator()->get('MRoomInfo')->getConnection()
+            ->execute("UPDATE m_room_info SET c_room_name = '桜の間' WHERE i_id_room = 1");
+        $tok = new UserTokenizer('test-salt');
+        $out = $this->sanitize($this->controller(new UserTokenizer('test-salt')), [
+            ['role' => 'user', 'content' => '管理者ユーザーの予約を教えて。部屋は桜の間です'],
+            ['role' => 'assistant', 'content' => '管理者ユーザーは…'],
+        ]);
+
+        $this->assertSame(
+            '[U:' . $tok->tokenize(1) . ']の予約を教えて。部屋は[R:' . $tok->tokenize(1) . ']です',
+            $out[0]['content']
+        );
+        $this->assertSame('管理者ユーザーは…', $out[1]['content']);
+    }
+
+    public function testAsk_masksPersonalNamesInPromptAndAuditLog(): void
+    {
+        CurlFake::$body = self::groqBody('手順です');
+        TableRegistry::getTableLocator()->get('MRoomInfo')->getConnection()
+            ->execute("UPDATE m_room_info SET c_room_name = '桜の間' WHERE i_id_room = 1");
+        $tok = new UserTokenizer();
+
+        $this->login(0);
+        $this->enableCsrfToken();
+        $this->post('/AiAssistant/ask', [
+            'question' => '管理者ユーザーを桜の間へ移す手順は？',
+            'context'  => '管理者ユーザーの画面',
+        ]);
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)CurlFake::$lastOptions[CURLOPT_POSTFIELDS], true);
+        $content = $payload['messages'][1]['content'];
+        $this->assertStringNotContainsString('管理者ユーザー', $content);
+        $this->assertStringNotContainsString('桜の間', $content);
+        $this->assertStringContainsString('[U:' . $tok->tokenize(1) . ']', $content);
+        $this->assertStringContainsString('[R:' . $tok->tokenize(1) . ']', $content);
+
+        $log = $this->lastAuditDetail('ai_assistant_ask');
+        $this->assertStringNotContainsString('管理者ユーザー', $log['detail']['question']);
+        $this->assertStringContainsString('[U:' . $tok->tokenize(1) . ']', $log['detail']['question']);
     }
 }

@@ -19,11 +19,12 @@
     <?= $this->Html->css('layout-header.css') ?>
     <?= $this->Html->script('api_response.js') ?>
     <script>
-        window.AI_ASSISTANT_ASK_URL      = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'ask']) ?>';
-        window.AI_ASSISTANT_STREAM_URL   = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'askStream']) ?>';
-        window.AI_ASSISTANT_SUGGEST_URL  = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'suggestions']) ?>';
-        window.AI_ASSISTANT_FEEDBACK_URL = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'feedback']) ?>';
-        window.AI_ASSISTANT_BASE_URL     = '<?= rtrim($this->Url->build('/'), '/') ?>';
+        window.AI_ASSISTANT_ASK_URL         = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'ask']) ?>';
+        window.AI_ASSISTANT_STREAM_URL      = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'askStream']) ?>';
+        window.AI_ASSISTANT_SUGGEST_URL     = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'suggestions']) ?>';
+        window.AI_ASSISTANT_PRIVACY_MAP_URL = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'privacyMaps']) ?>';
+        window.AI_ASSISTANT_FEEDBACK_URL    = '<?= $this->Url->build(['controller' => 'AiAssistant', 'action' => 'feedback']) ?>';
+        window.AI_ASSISTANT_BASE_URL        = '<?= rtrim($this->Url->build('/'), '/') ?>';
     </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <?= $this->fetch('meta') ?>
@@ -270,6 +271,13 @@ $recentNotifications     = $recentNotifications ?? [];
 <?= $this->Html->script('jquery-3.5.1.min.js') ?>
 <?= $this->Html->script('bootstrap.bundle.min.js') ?>
 <?= $this->Html->script('confirm_popup.js') ?>
+<?php /* お問い合わせAI回答のMarkdown表示用。DOMPurifyでサニタイズしてから描画する（XSS対策） */ ?>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"
+        integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi"
+        crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.11/dist/purify.min.js"
+        integrity="sha384-o44XUELLEnv/iSlA1NWxBweqbD4TSR0qgq2VzVsxtkHS989JJjGKSE9vkfo5MN4K"
+        crossorigin="anonymous"></script>
 <?= $this->Html->script('ai-assistant.js') ?>
 
 <script>
