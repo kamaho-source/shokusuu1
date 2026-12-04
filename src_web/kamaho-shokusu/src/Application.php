@@ -176,6 +176,9 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
     /** Table クラスの探索先（永続化層）。 */
     public const TABLE_LOCATION = 'Infrastructure/Persistence/Table';
 
+    /** CSRF トークンの Cookie 名（CakePHP 既定の csrfToken は他のアプリと衝突する）。 */
+    public const CSRF_COOKIE_NAME = 'shokusuCsrfToken';
+
     /**
      * Table の探索先。アプリは永続化層、プラグイン（DebugKit など）は CakePHP 既定の Model/Table。
      * 既定を外すとプラグインの Table が見つからず、Web（allowFallbackClass(false)）では 500 になる。
@@ -218,7 +221,9 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
 
         // 外部サービス(Resend)からのWebhookはブラウザセッション/CSRFトークンを持たないため対象外とする。
         // 代わりにWebhook自体の署名検証（Svix HMAC）で保護する。
-        $csrfMiddleware = new CsrfProtectionMiddleware(['httponly' => true]);
+        // Cookie 名は他のアプリと分ける。Cookie はポートで分かれないので、同じホスト（localhost など）で
+        // 動く別の CakePHP アプリの既定名 csrfToken と衝突すると、検証に失敗してログインできなくなる。
+        $csrfMiddleware = new CsrfProtectionMiddleware(['httponly' => true, 'cookieName' => self::CSRF_COOKIE_NAME]);
         $csrfMiddleware->skipCheckCallback(function (ServerRequest $request): bool {
             // RoutingMiddleware が先に実行されるため、ここではルーティング済みの
             // controller/actionパラメータで判定できる（パスの部分一致よりベースパスの影響を受けず確実）。

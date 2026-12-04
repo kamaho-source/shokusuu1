@@ -19,13 +19,19 @@ namespace App\Test\TestCase;
 use App\Application;
 use Cake\Core\Configure;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
+use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\Middleware\SecurityHeadersMiddleware;
+use Cake\Http\Response;
+use Cake\Http\ServerRequest;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use InvalidArgumentException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * ApplicationTest class
@@ -105,5 +111,35 @@ class ApplicationTest extends TestCase
         $this->assertInstanceOf(AssetMiddleware::class, $middleware->current());
         $middleware->seek(3);
         $this->assertInstanceOf(RoutingMiddleware::class, $middleware->current());
+    }
+
+    /**
+     * CSRF の Cookie 名は、同じホストで動く他のアプリの既定名（csrfToken）と衝突しないこと。
+     *
+     * @return void
+     */
+    public function testCsrfCookieNameIsNotCakeDefault()
+    {
+        $app = new Application(dirname(dirname(__DIR__)) . '/config');
+        $queue = $app->middleware(new MiddlewareQueue());
+
+        $csrf = null;
+        foreach ($queue as $middleware) {
+            if ($middleware instanceof CsrfProtectionMiddleware) {
+                $csrf = $middleware;
+            }
+        }
+        $this->assertNotNull($csrf);
+
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response();
+            }
+        };
+        $response = $csrf->process(new ServerRequest(['url' => '/MUserInfo/login']), $handler);
+
+        $this->assertNotNull($response->getCookie(Application::CSRF_COOKIE_NAME));
+        $this->assertNull($response->getCookie('csrfToken'));
     }
 }
