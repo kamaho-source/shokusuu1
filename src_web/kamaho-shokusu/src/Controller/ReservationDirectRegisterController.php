@@ -21,8 +21,8 @@ use Cake\Http\Response;
  */
 class ReservationDirectRegisterController extends ReservationBaseController
 {
-    /** 複数日予約の1回の送信の上限（1食31日×朝昼夕の日・部屋の組み合わせに余裕を持たせた値） */
-    private const MAX_MANY_ITEMS = 100;
+    /** 複数日予約の1回の送信の上限（31日×4食を、食事ごとに別の部屋で選んだ最大124件に余裕を持たせた値） */
+    private const MAX_MANY_ITEMS = 200;
 
     public function initialize(): void
     {

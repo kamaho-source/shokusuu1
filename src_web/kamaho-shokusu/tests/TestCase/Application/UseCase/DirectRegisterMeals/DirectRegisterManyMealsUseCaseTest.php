@@ -59,4 +59,24 @@ class DirectRegisterManyMealsUseCaseTest extends TestCase
         $this->assertSame([['meal' => 1, 'message' => '権限なし'], ['meal' => 2, 'message' => '権限なし']], $out->results[0]['failed']);
         $this->assertSame([], $this->f->cache->forgotten);
     }
+
+    public function testExecute_forgetsCacheOfRegisteredDaysEvenWhenAnUnexpectedErrorStopsTheLoop(): void
+    {
+        $this->f->reservations->onToggle = static function (int $meal): void {
+            if ($meal === 2) {
+                throw new \RuntimeException('DB障害');
+            }
+        };
+        try {
+            $this->useCase()->execute(new DirectRegisterManyMealsInput([
+                $this->item('2099-06-01', [1]),
+                $this->item('2099-06-02', [2]),
+            ]));
+            $this->fail('RuntimeException が投げられるはず');
+        } catch (\RuntimeException) {
+            // 1日目は登録済みなので、その日のキャッシュだけは捨てられている
+        }
+
+        $this->assertSame([['date' => '2099-06-01', 'userIds' => [10]]], $this->f->cache->forgotten);
+    }
 }

@@ -26,34 +26,37 @@ final class DirectRegisterManyMealsUseCase
         /** @var array<string, list<int>> $usersByDate */
         $usersByDate = [];
 
-        foreach ($input->items as $item) {
-            try {
-                $out = $this->directRegister->execute($item);
-                $registered = $out->registered;
-                $skipped    = $out->skipped;
-                $failed     = $out->failed;
-            } catch (DomainException $e) {
-                $registered = [];
-                $skipped    = [];
-                $failed     = array_map(
-                    static fn(int $meal): array => ['meal' => $meal, 'message' => $e->getMessage()],
-                    $item->mealIndices
-                );
+        // 想定外の例外（DB障害など）で途中で止まっても、登録済みの分のキャッシュは必ず捨てる
+        try {
+            foreach ($input->items as $item) {
+                try {
+                    $out = $this->directRegister->execute($item);
+                    $registered = $out->registered;
+                    $skipped    = $out->skipped;
+                    $failed     = $out->failed;
+                } catch (DomainException $e) {
+                    $registered = [];
+                    $skipped    = [];
+                    $failed     = array_map(
+                        static fn(int $meal): array => ['meal' => $meal, 'message' => $e->getMessage()],
+                        $item->mealIndices
+                    );
+                }
+                if ($registered !== []) {
+                    $usersByDate[$item->date][] = $item->targetUserId;
+                }
+                $results[] = [
+                    'date'       => $item->date,
+                    'roomId'     => $item->roomId,
+                    'registered' => $registered,
+                    'skipped'    => $skipped,
+                    'failed'     => $failed,
+                ];
             }
-            if ($registered !== []) {
-                $usersByDate[$item->date][] = $item->targetUserId;
+        } finally {
+            if ($usersByDate !== []) {
+                $this->cache->forgetDates($usersByDate);
             }
-            $results[] = [
-                'date'       => $item->date,
-                'roomId'     => $item->roomId,
-                'registered' => $registered,
-                'skipped'    => $skipped,
-                'failed'     => $failed,
-            ];
-        }
-
-        if ($usersByDate !== []) {
-            $this->cache->forgetDates($usersByDate);
         }
 
         return new DirectRegisterManyMealsOutput($results);
