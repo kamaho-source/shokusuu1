@@ -5,6 +5,8 @@ namespace App\Controller;
 
 use App\Application\UseCase\ChangeMealRoom\ChangeMealRoomInput;
 use App\Application\UseCase\ChangeMealRoom\ChangeMealRoomUseCase;
+use App\Application\UseCase\DirectRegisterMeals\DirectRegisterManyMealsInput;
+use App\Application\UseCase\DirectRegisterMeals\DirectRegisterManyMealsUseCase;
 use App\Application\UseCase\DirectRegisterMeals\DirectRegisterMealsInput;
 use App\Application\UseCase\DirectRegisterMeals\DirectRegisterMealsUseCase;
 use App\Domain\Exception\DomainException;
@@ -19,13 +21,100 @@ use Cake\Http\Response;
  */
 class ReservationDirectRegisterController extends ReservationBaseController
 {
+    /** 複数日予約の1回の送信の上限（1食31日×朝昼夕の日・部屋の組み合わせに余裕を持たせた値） */
+    private const MAX_MANY_ITEMS = 100;
 
     public function initialize(): void
     {
         parent::initialize();
 
 
-        $this->FormProtection->setConfig('unlockedActions', ['register', 'changeRoom']);
+        $this->FormProtection->setConfig('unlockedActions', ['register', 'registerMany', 'changeRoom']);
+    }
+
+    /**
+     * 複数日をまとめて直接登録する API エンドポイント（複数日予約モーダル用。1回の通信で全部送る）。
+     *
+     * リクエスト JSON:
+     * { "userId": 42, "noSwap": true, "items": [ { "date": "YYYY-MM-DD", "roomId": 1, "meals": [1, 2] }, ... ] }
+     *
+     * 部屋に1つでも権限がなければ、何も登録せず 403 を返す。
+     */
+    public function registerMany(DirectRegisterManyMealsUseCase $registerMany): ?Response
+    {
+        $this->request->allowMethod(['post']);
+        $this->response = $this->response->withType('application/json');
+
+        $payload = (array)$this->request->getData();
+        if (empty($payload)) {
+            $payload = (array)(json_decode((string)$this->request->getBody(), true) ?? []);
+        }
+
+        $rawItems = isset($payload['items']) && is_array($payload['items']) ? $payload['items'] : [];
+        if ($rawItems === [] || count($rawItems) > self::MAX_MANY_ITEMS) {
+            $this->Authorization->skipAuthorization();
+
+            return $this->apiResponseService->error($this->response, 'items must be 1-' . self::MAX_MANY_ITEMS . '.', 400);
+        }
+
+        $loginUser     = $this->request->getAttribute('identity');
+        $loginUserId   = (int)($loginUser?->get('i_id_user') ?? 0);
+        $loginUserName = (string)($loginUser?->get('c_user_name') ?? '不明');
+        $loginAccount  = (string)($loginUser?->get('c_login_account') ?? '');
+        if ($loginUserId <= 0) {
+            return $this->apiResponseService->error($this->response, 'Unauthorized', 401);
+        }
+        $targetUserId = isset($payload['userId']) && (int)$payload['userId'] > 0 ? (int)$payload['userId'] : $loginUserId;
+
+        $items = [];
+        $checkedRooms = [];
+        try {
+            foreach ($rawItems as $raw) {
+                $raw = (array)$raw;
+                $roomId = (int)($raw['roomId'] ?? 0);
+                $date   = (string)($raw['date'] ?? '');
+                $meals  = is_array($raw['meals'] ?? null) ? array_values(array_unique(array_map('intval', $raw['meals']))) : [];
+                if ($roomId <= 0 || $date === '' || $meals === []) {
+                    $this->Authorization->skipAuthorization();
+
+                    return $this->apiResponseService->error($this->response, 'roomId, date and meals are required.', 400);
+                }
+                if (!isset($checkedRooms[$roomId])) {
+                    if ($denied = $this->authorizeReservation('toggle', ['i_id_room' => $roomId, 'i_id_user' => $targetUserId], true)) {
+                        return $denied;
+                    }
+                    $checkedRooms[$roomId] = true;
+                }
+                $items[] = new DirectRegisterMealsInput(
+                    date: $date,
+                    roomId: $roomId,
+                    loginUserId: $loginUserId,
+                    loginUserName: $loginUserName,
+                    targetUserId: $targetUserId,
+                    mealIndices: $meals,
+                    skipLunchBentoSwap: !empty($payload['noSwap']),
+                    invalidateCache: false,
+                );
+            }
+        } catch (\InvalidArgumentException $e) {
+            return $this->apiResponseService->error($this->response, $e->getMessage(), 400);
+        }
+
+        $output = $registerMany->execute(new DirectRegisterManyMealsInput($items));
+
+        $registeredCount = 0;
+        foreach ($output->results as $r) {
+            $registeredCount += count($r['registered']);
+        }
+        AuditLogService::record(
+            'reservation', 'direct_register_meals', $loginUserName, $loginUserId,
+            't_reservation_info', 'rooms:' . implode(',', array_keys($checkedRooms)),
+            ['targetUserId' => $targetUserId, 'results' => $output->results], $this->getClientIp(),
+            $registeredCount > 0 ? 1 : 0, $loginAccount,
+            $registeredCount > 0 ? null : '登録対象がなく、すべてスキップまたは失敗しました（競合・対象外など）'
+        );
+
+        return $this->apiResponseService->success($this->response, ['results' => $output->results], null, 200);
     }
 
     /**

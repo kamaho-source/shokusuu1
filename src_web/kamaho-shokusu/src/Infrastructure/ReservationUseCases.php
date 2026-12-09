@@ -8,6 +8,7 @@ use App\Application\UseCase\BulkChangeEditReservations\BulkChangeEditReservation
 use App\Application\UseCase\BulkReservation\BulkReservationSupport;
 use App\Application\UseCase\BulkToggleMeals\BulkToggleMealsUseCase;
 use App\Application\UseCase\ChangeMealRoom\ChangeMealRoomUseCase;
+use App\Application\UseCase\DirectRegisterMeals\DirectRegisterManyMealsUseCase;
 use App\Application\UseCase\DirectRegisterMeals\DirectRegisterMealsUseCase;
 use App\Application\UseCase\RegisterGroupReservation\RegisterGroupReservationUseCase;
 use App\Application\UseCase\RegisterIndividualReservation\RegisterIndividualReservationUseCase;
@@ -97,6 +98,11 @@ final class ReservationUseCases
     public function directRegisterMeals(): DirectRegisterMealsUseCase
     {
         return new DirectRegisterMealsUseCase($this->toggleMeal());
+    }
+
+    public function directRegisterManyMeals(): DirectRegisterManyMealsUseCase
+    {
+        return new DirectRegisterManyMealsUseCase($this->directRegisterMeals(), $this->cache);
     }
 
     public function registerIndividualReservation(): RegisterIndividualReservationUseCase
