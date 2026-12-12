@@ -18,6 +18,8 @@ use Cake\Http\Response;
  *
  * モーダルを介さない dateClick フローからのみ呼ばれる。
  * 1リクエストで複数食事をまとめて登録し、登録済みはスキップして返す。
+ *
+ * @property \Authorization\Controller\Component\AuthorizationComponent $Authorization
  */
 class ReservationDirectRegisterController extends ReservationBaseController
 {

@@ -97,8 +97,7 @@
             skipLock: { 1: {}, 2: {}, 3: {} }, // スキップされた日（別の部屋で登録済みなど。部屋が分からないので myDetails には書かない）
             year: t.getFullYear(),
             month: t.getMonth(),
-            busy: false,
-            progress: ''
+            busy: false
         };
         var minKey = state.year * 12 + state.month;
         // 児童は子どもUIと同じく、今日から1か月後の前日までしか予約できない（kid_section.php と同じ基準）
@@ -256,7 +255,7 @@
             $('multiDateLastMinute').hidden = !!cfg.isAdmin || !picks.some(function (p) { return isWithin14(p.date, today); });
             var btn = $('multiDateSubmit');
             btn.disabled = state.busy || picks.length === 0 || rooms.length === 0;
-            btn.textContent = state.busy ? '登録中…' + (state.progress || '') : '✅ 登録する（' + picks.length + '件）';
+            btn.textContent = state.busy ? '登録中…' : '✅ 登録する（' + picks.length + '件）';
         }
 
         /** 描き直してもキーボードのフォーカスを同じ日付・食事・部屋に戻す */
@@ -333,6 +332,7 @@
             });
             state.busy = true;
             $('multiDateResult').hidden = true;
+            renderSummary();
             var done = [], skipped = [], failed = [];
             var chain = postMany(groups).then(function (r) {
                 var results = r.status === 200 && r.body.ok === true && r.body.data ? (r.body.data.results || []) : null;
@@ -400,7 +400,6 @@
             box.className = 'small mt-2 mb-0 alert py-2 alert-' + type;
             box.textContent = message;
             state.busy = false;
-            state.progress = '';
             render();
         }
 
