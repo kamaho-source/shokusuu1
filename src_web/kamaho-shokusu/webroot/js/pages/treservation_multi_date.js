@@ -97,8 +97,7 @@
             skipLock: { 1: {}, 2: {}, 3: {} }, // スキップされた日（別の部屋で登録済みなど。部屋が分からないので myDetails には書かない）
             year: t.getFullYear(),
             month: t.getMonth(),
-            busy: false,
-            progress: ''
+            busy: false
         };
         var minKey = state.year * 12 + state.month;
         // 児童は子どもUIと同じく、今日から1か月後の前日までしか予約できない（kid_section.php と同じ基準）
@@ -256,7 +255,7 @@
             $('multiDateLastMinute').hidden = !!cfg.isAdmin || !picks.some(function (p) { return isWithin14(p.date, today); });
             var btn = $('multiDateSubmit');
             btn.disabled = state.busy || picks.length === 0 || rooms.length === 0;
-            btn.textContent = state.busy ? '登録中…' + (state.progress || '') : '✅ 登録する（' + picks.length + '件）';
+            btn.textContent = state.busy ? '登録中…' : '✅ 登録する（' + picks.length + '件）';
         }
 
         /** 描き直してもキーボードのフォーカスを同じ日付・食事・部屋に戻す */
@@ -298,15 +297,20 @@
             render();
         }
 
-        function post(date, roomId, meals) {
+        // 全部を1回の通信で送る（サーバーは日ごとに登録し、キャッシュは最後にまとめて破棄する）
+        function postMany(groups) {
             var csrf = window.__csrfToken || cfg.csrfToken || '';
             // treservation_index.js の fetch は 409 で例外を投げて競合モーダルを出すので、元の fetch を使う
             var send = window.__fetchWithoutConflictModal || window.fetch;
-            return send(cfg.directRegisterUrl, {
+            return send(cfg.directRegisterManyUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json; charset=utf-8', 'Accept': 'application/json', 'X-CSRF-Token': csrf },
-                body: JSON.stringify({ date: date, roomId: roomId, meals: meals, userId: cfg.userId, noSwap: true })
+                body: JSON.stringify({
+                    userId: cfg.userId,
+                    noSwap: true,
+                    items: groups.map(function (g) { return { date: g.date, roomId: g.roomId, meals: g.meals }; })
+                })
             }).then(function (res) {
                 return res.text().then(function (text) {
                     var body = {};
@@ -319,7 +323,7 @@
         function submit() {
             var picks = allPicks();
             if (state.busy || !picks.length) return Promise.resolve();
-            // 同じ日・同じ部屋の食事は1回でまとめて送る
+            // 同じ日・同じ部屋の食事は1件にまとめる
             var groups = [];
             picks.forEach(function (p) {
                 var g = groups.filter(function (x) { return x.date === p.date && x.roomId === p.roomId; })[0];
@@ -328,25 +332,20 @@
             });
             state.busy = true;
             $('multiDateResult').hidden = true;
+            renderSummary();
             var done = [], skipped = [], failed = [];
-            var chain = Promise.resolve();
-            // サーバーの負荷と競合を避けるため、1回ずつ順番に登録する
-            groups.forEach(function (g, i) {
-                chain = chain.then(function () {
-                    state.progress = '（' + (i + 1) + '/' + groups.length + '）';
-                    renderSummary();
-                    return post(g.date, g.roomId, g.meals).then(function (r) {
-                        var data = r.body && r.body.data;
-                        var ok = r.status === 200 && r.body.ok === true && data;
-                        var message = r.status === 0 ? NETWORK_ERROR : ((r.body && r.body.message) || ('登録できませんでした（' + r.status + '）'));
-                        // 途中の食事だけ失敗しても、先の食事は登録済みで返る（data.failed）
-                        var failedMeals = ok ? (data.failed || []) : [];
-                        g.meals.forEach(function (mealId) {
-                            var x = { date: g.date, meal: mealId, roomId: g.roomId };
-                            var f = failedMeals.filter(function (v) { return Number(v.meal) === mealId; })[0];
-                            if (!ok || f) { x.message = f ? String(f.message || '') : message; failed.push(x); return; }
-                            ((data.registered || []).indexOf(mealId) !== -1 ? done : skipped).push(x);
-                        });
+            var chain = postMany(groups).then(function (r) {
+                var results = r.status === 200 && r.body.ok === true && r.body.data ? (r.body.data.results || []) : null;
+                var message = r.status === 0 ? NETWORK_ERROR : ((r.body && r.body.message) || ('登録できませんでした（' + r.status + '）'));
+                groups.forEach(function (g, i) {
+                    var data = results && results[i];
+                    g.meals.forEach(function (mealId) {
+                        var x = { date: g.date, meal: mealId, roomId: g.roomId };
+                        // 送れなかった（通信・権限エラー）ときは全部失敗。選択は残るので、もう一度「登録する」で送り直せる
+                        if (!data) { x.message = message; failed.push(x); return; }
+                        var f = (data.failed || []).filter(function (v) { return Number(v.meal) === mealId; })[0];
+                        if (f) { x.message = String(f.message || ''); failed.push(x); return; }
+                        ((data.registered || []).indexOf(mealId) !== -1 ? done : skipped).push(x);
                     });
                 });
             });
@@ -401,7 +400,6 @@
             box.className = 'small mt-2 mb-0 alert py-2 alert-' + type;
             box.textContent = message;
             state.busy = false;
-            state.progress = '';
             render();
         }
 

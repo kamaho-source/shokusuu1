@@ -66,6 +66,7 @@ use App\Application\UseCase\DeleteRoom\DeleteRoomUseCase;
 use App\Application\UseCase\UpdateRoom\UpdateRoomUseCase;
 use App\Application\UseCase\DeleteUser\DeleteUserUseCase;
 use App\Application\UseCase\EditUser\EditUserUseCase;
+use App\Application\UseCase\DirectRegisterMeals\DirectRegisterManyMealsUseCase;
 use App\Application\UseCase\DirectRegisterMeals\DirectRegisterMealsUseCase;
 use App\Application\UseCase\RegisterGroupReservation\RegisterGroupReservationUseCase;
 use App\Application\UseCase\RegisterIndividualReservation\RegisterIndividualReservationUseCase;
@@ -347,6 +348,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             BulkToggleMealsUseCase::class              => 'bulkToggleMeals',
             ChangeMealRoomUseCase::class               => 'changeMealRoom',
             DirectRegisterMealsUseCase::class          => 'directRegisterMeals',
+            DirectRegisterManyMealsUseCase::class      => 'directRegisterManyMeals',
             RegisterIndividualReservationUseCase::class => 'registerIndividualReservation',
             RegisterGroupReservationUseCase::class     => 'registerGroupReservation',
             BulkAddReservationsUseCase::class          => 'bulkAddReservations',

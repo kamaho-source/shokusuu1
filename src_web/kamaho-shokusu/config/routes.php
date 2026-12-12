@@ -260,6 +260,10 @@ return function (RouteBuilder $routes): void {
             ['controller' => 'ReservationDirectRegister', 'action' => 'register']
         )->setMethods(['POST']);
         $builder->connect(
+            '/TReservationInfo/direct-register-many',
+            ['controller' => 'ReservationDirectRegister', 'action' => 'registerMany']
+        )->setMethods(['POST']);
+        $builder->connect(
             '/TReservationInfo/change-room',
             ['controller' => 'ReservationDirectRegister', 'action' => 'changeRoom']
         )->setMethods(['POST']);
