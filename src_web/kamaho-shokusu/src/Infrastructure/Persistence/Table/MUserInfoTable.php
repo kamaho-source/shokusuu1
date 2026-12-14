@@ -5,6 +5,7 @@ namespace App\Infrastructure\Persistence\Table;
 
 use ArrayObject;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
+use Cake\Database\Expression\QueryExpression;
 use Cake\Event\EventInterface;
 use Cake\ORM\Query;
 use Cake\ORM\RulesChecker;
@@ -33,11 +34,22 @@ class MUserInfoTable extends Table
         ]);
     }
 
-    public function beforeSave(EventInterface $event, $entity, ArrayObject $options)
+    /**
+     * パスワードをハッシュ化し、既存利用者の変更では認証世代を同時に加算する。
+     *
+     * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event
+     * @param \App\Infrastructure\Persistence\Entity\MUserInfo $entity
+     * @param \ArrayObject<string, mixed> $options
+     */
+    public function beforeSave(EventInterface $event, $entity, ArrayObject $options): void
     {
         if (!empty($entity->c_login_passwd) && $entity->isDirty('c_login_passwd')) {
             $hasher = new DefaultPasswordHasher();
             $entity->c_login_passwd = $hasher->hash($entity->c_login_passwd);
+            if (!$entity->isNew()) {
+                // 同じ UPDATE で加算する。古い Entity を同時に保存しても世代を使い回さない。
+                $entity->set('i_session_version', new QueryExpression('i_session_version + 1'));
+            }
         }
     }
 

@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace App\Infrastructure\Authentication;
 
 use Authentication\Authenticator\PrimaryKeySessionAuthenticator;
+use Authentication\Authenticator\Result;
 use Authentication\Authenticator\ResultInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * セッションには利用者 ID（i_id_user）だけを保存し、リクエストのたびに DB から利用者を読み直す認証器。
+ * セッションには利用者 ID と認証世代を保存し、リクエストごとに DB の最新世代と照合する認証器。
  *
  * 以前は利用者の Entity をそのままセッションに保存していた。Entity のクラス名や置き場所を変えると、
  * 変える前にログインした人のセッションが読み戻せず、全画面（ログイン画面を含む）が 500 になる。
@@ -21,6 +23,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class UserIdSessionAuthenticator extends PrimaryKeySessionAuthenticator
 {
+    public const VERSION_KEY = 'AuthVersion';
+
+    /** パスワード変更前のセッションは認証情報を消し、再ログインを求める。 */
     public function authenticate(ServerRequestInterface $request): ResultInterface
     {
         $sessionKey = $this->getConfig('sessionKey');
@@ -36,7 +41,57 @@ final class UserIdSessionAuthenticator extends PrimaryKeySessionAuthenticator
             }
         }
 
-        return parent::authenticate($request);
+        $result = parent::authenticate($request);
+        if (!$result->isValid()) {
+            if ($stored !== null) {
+                $this->clearIdentity($request, new \Cake\Http\Response());
+            }
+
+            return $result;
+        }
+
+        $currentVersion = (int)($result->getData()['i_session_version'] ?? 0);
+        $storedVersion = $session->read(self::VERSION_KEY);
+        // 移行前の ID だけのセッションは、導入後にまだパスワードを変更していない人だけ引き継ぐ。
+        if ($storedVersion === null && $currentVersion === 0) {
+            $session->write(self::VERSION_KEY, 0);
+
+            return $result;
+        }
+        if (!is_int($storedVersion) || $storedVersion !== $currentVersion) {
+            $this->clearIdentity($request, new \Cake\Http\Response());
+
+            return new Result(null, Result::FAILURE_CREDENTIALS_INVALID);
+        }
+
+        return $result;
+    }
+
+    /**
+     * フォーム認証で新しくログインしたときだけ、認証時点の世代を保存する。
+     * 毎回上書きすると、パスワード変更前のセッションが復活してしまう。
+     *
+     * @param \ArrayAccess<string, mixed>|array<string, mixed> $identity
+     * @inheritDoc
+     */
+    public function persistIdentity(ServerRequestInterface $request, ResponseInterface $response, $identity): array
+    {
+        $session = $request->getAttribute('session');
+        $isNewLogin = !$session->check($this->getConfig('sessionKey'));
+        $result = parent::persistIdentity($request, $response, $identity);
+        if ($isNewLogin) {
+            $session->write(self::VERSION_KEY, (int)($identity['i_session_version'] ?? 0));
+        }
+
+        return $result;
+    }
+
+    /** 認証世代も削除し、次のログインに持ち越さない。 @inheritDoc */
+    public function clearIdentity(ServerRequestInterface $request, ResponseInterface $response): array
+    {
+        $request->getAttribute('session')->delete(self::VERSION_KEY);
+
+        return parent::clearIdentity($request, $response);
     }
 
     /**

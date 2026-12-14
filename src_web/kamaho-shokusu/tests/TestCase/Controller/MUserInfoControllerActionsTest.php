@@ -840,8 +840,9 @@ class MUserInfoControllerActionsTest extends TestCase
 
         $this->post('/MUserInfo/generalPasswordReset', ['new_password' => 'my-new-pass', 'confirm_password' => 'my-new-pass']);
 
-        $this->assertRedirectContains('/TReservationInfo');
-        $this->assertFlashMessage('パスワードを変更しました。', 'flash');
+        $this->assertRedirectContains('/MUserInfo/login');
+        $this->assertSessionNotHasKey('Auth');
+        $this->assertFlashMessage('パスワードを変更しました。新しいパスワードでログインしてください。', 'flash');
         $this->assertTrue((new DefaultPasswordHasher())->check('my-new-pass', (string)$this->userField(2, 'c_login_passwd')));
         $this->assertSame($before + 1, $this->auditCount('user_password_change_self'));
     }

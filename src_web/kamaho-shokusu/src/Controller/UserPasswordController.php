@@ -17,6 +17,7 @@ use Cake\Http\Response;
  * （MUserInfoController から分けた。URL は /MUserInfo/admin_change_password などのまま。routes.php 参照）。
  *
  * @property \Authorization\Controller\Component\AuthorizationComponent $Authorization
+ * @property \Authentication\Controller\Component\AuthenticationComponent $Authentication
  */
 class UserPasswordController extends AppController
 {
@@ -54,6 +55,9 @@ class UserPasswordController extends AppController
                 true,
             ));
             if ($result->status === ChangePasswordOutput::CHANGED) {
+                if ($userId === (int)$this->request->getAttribute('identity')?->get('i_id_user')) {
+                    return $this->passwordChangedLogout();
+                }
                 $this->Flash->success(__('パスワードを変更しました。'));
                 return $this->redirect(['controller' => 'MUserInfo', 'action' => 'index']);
             }
@@ -121,9 +125,7 @@ class UserPasswordController extends AppController
                 false,
             ));
             if ($result->status === ChangePasswordOutput::CHANGED) {
-                $this->request->getSession()->renew();
-                $this->Flash->success('パスワードを変更しました。');
-                return $this->redirect(['controller' => 'TReservationInfo', 'action' => 'index']);
+                return $this->passwordChangedLogout();
             }
             if ($result->status === ChangePasswordOutput::REJECTED) {
                 $this->Flash->error((string)$result->message);
@@ -134,5 +136,14 @@ class UserPasswordController extends AppController
 
         $this->set(compact('user'));
         return null;
+    }
+
+    /** 自分のパスワードを変えた端末も、新しいパスワードでのログインを求める。 */
+    private function passwordChangedLogout(): ?Response
+    {
+        $this->Authentication->logout();
+        $this->Flash->success('パスワードを変更しました。新しいパスワードでログインしてください。');
+
+        return $this->redirect(['controller' => 'Auth', 'action' => 'login']);
     }
 }

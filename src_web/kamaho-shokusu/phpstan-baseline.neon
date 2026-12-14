@@ -955,36 +955,6 @@ parameters:
 			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
 
 		-
-			message: '#^Call to an undefined method object\:\:isDirty\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has parameter \$entity with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has parameter \$event with generic interface Cake\\Event\\EventInterface but does not specify its types\: TSubject$#'
-			identifier: missingType.generics
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has parameter \$options with generic class ArrayObject but does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
 			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:findAuth\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
