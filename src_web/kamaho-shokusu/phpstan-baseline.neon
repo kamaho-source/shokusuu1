@@ -529,12 +529,6 @@ parameters:
 			path: src/Controller/ReservationBulkController.php
 
 		-
-			message: '#^Access to an undefined property App\\Controller\\ReservationDirectRegisterController\:\:\$Authorization\.$#'
-			identifier: property.notFound
-			count: 4
-			path: src/Controller/ReservationDirectRegisterController.php
-
-		-
 			message: '#^Access to an undefined property App\\Controller\\ReservationHistoryController\:\:\$Authentication\.$#'
 			identifier: property.notFound
 			count: 1
