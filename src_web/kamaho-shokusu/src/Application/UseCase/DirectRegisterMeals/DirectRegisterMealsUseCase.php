@@ -43,6 +43,7 @@ final class DirectRegisterMealsUseCase
                     loginUserId:   $input->loginUserId,
                     loginUserName: $input->loginUserName,
                     noSwap:        $input->skipLunchBentoSwap,
+                    invalidateCache: $input->invalidateCache,
                 ));
                 $registered[] = $meal;
             } catch (DomainException $e) {
