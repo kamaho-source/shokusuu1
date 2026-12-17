@@ -1,6 +1,6 @@
-# PHP 8.5。8.5.13 は 2026-11-19 のセキュリティリリース（CVE-2026-115560 ほか、10/21 の CVE-2026-109618 / 109619 の修正を含む）
-# `8.5-apache` タグが 8.5.13 以降を指したら戻してよい
-FROM php:8.5.13-apache
+# PHP 8.5。8.5.14 は 2026-12-17 のセキュリティリリース（CRITICAL。8.5.13 までの修正も含む）
+# `8.5-apache` タグが 8.5.14 以降を指したら戻してよい
+FROM php:8.5.14-apache
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
