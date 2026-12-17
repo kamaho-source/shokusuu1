@@ -22,6 +22,7 @@ use App\Domain\ValueObject\AccountStatus;
 use App\Service\AuditLogService;
 use App\Service\NotificationService;
 use Cake\Controller\Controller;
+use Cake\Core\Configure;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Response;
@@ -173,29 +174,38 @@ class AppController extends Controller
     /**
      * クライアントの実IPアドレスを取得する。
      *
-     * Docker + リバースプロキシ構成では REMOTE_ADDR がプロキシのIPになるため、
-     * X-Forwarded-For → X-Real-IP → REMOTE_ADDR の優先順位で実IPを取得する。
-     * X-Forwarded-For が複数IPを持つ場合（例: "client, proxy1"）は
-     * 最左（クライアント側）のIPを使用する。
+     * 直近の接続元が App.trustedProxies にある場合だけ X-Forwarded-For を参照する。
+     * 右端から信頼済みプロキシを取り除き、最初の信頼されていないIPを返す。
+     * 先頭への偽装IPの追加や、直接接続での転送ヘッダーの偽装を監査ログに反映しない。
+     * X-Real-IP は参照しない。未設定・不正な転送情報では REMOTE_ADDR を使う。
      *
      * @return string IPアドレス文字列
      */
     protected function getClientIp(): string
     {
+        $remoteAddr = (string)$this->request->getEnv('REMOTE_ADDR', '');
+        if (filter_var($remoteAddr, FILTER_VALIDATE_IP) === false) {
+            return '';
+        }
+
+        /** @var list<string> $trustedProxies */
+        $trustedProxies = Configure::read('App.trustedProxies', []);
         $forwardedFor = $this->request->getHeaderLine('X-Forwarded-For');
-        if ($forwardedFor !== '') {
-            $ip = trim(explode(',', $forwardedFor)[0]);
-            if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+        if (!in_array($remoteAddr, $trustedProxies, true) || $forwardedFor === '') {
+            return $remoteAddr;
+        }
+
+        foreach (array_reverse(explode(',', $forwardedFor)) as $address) {
+            $ip = trim($address);
+            if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                return $remoteAddr;
+            }
+            if (!in_array($ip, $trustedProxies, true)) {
                 return $ip;
             }
         }
 
-        $realIp = $this->request->getHeaderLine('X-Real-IP');
-        if ($realIp !== '' && filter_var($realIp, FILTER_VALIDATE_IP) !== false) {
-            return $realIp;
-        }
-
-        return (string)$this->request->clientIp();
+        return $remoteAddr;
     }
 
     /**

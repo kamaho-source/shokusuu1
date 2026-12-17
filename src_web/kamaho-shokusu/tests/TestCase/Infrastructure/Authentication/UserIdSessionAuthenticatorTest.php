@@ -9,6 +9,7 @@ use Authentication\Identifier\TokenIdentifier;
 use Cake\Http\Response;
 use Cake\Http\ServerRequest;
 use Cake\Http\Session;
+use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 
 /**
@@ -134,9 +135,47 @@ class UserIdSessionAuthenticatorTest extends TestCase
     public function testClearIdentity_removesUser(): void
     {
         $this->session->write('Auth', 1);
+        $this->session->write(UserIdSessionAuthenticator::VERSION_KEY, 4);
 
         $this->authenticator->clearIdentity($this->request, new Response());
 
         $this->assertFalse($this->session->check('Auth'));
+        $this->assertFalse($this->session->check(UserIdSessionAuthenticator::VERSION_KEY));
+    }
+
+    /** パスワード変更済みの人は、世代なしの旧セッションで認証できない。 */
+    public function testLegacySessionCannotAdoptVersionAfterPasswordChange(): void
+    {
+        ConnectionManager::get('test')->update('m_user_info', ['i_session_version' => 1], ['i_id_user' => 1]);
+
+        $result = $this->authenticateWith(1);
+
+        $this->assertSame(Result::FAILURE_CREDENTIALS_INVALID, $result->getStatus());
+        $this->assertFalse($this->session->check('Auth'));
+        $this->assertFalse($this->session->check(UserIdSessionAuthenticator::VERSION_KEY));
+    }
+
+    /** 古い世代を拒否した後も、正しい世代の別セッションは利用できる。 */
+    public function testStaleVersionIsRejectedAndCurrentVersionIsAccepted(): void
+    {
+        ConnectionManager::get('test')->update('m_user_info', ['i_session_version' => 2], ['i_id_user' => 1]);
+        $this->session->write(UserIdSessionAuthenticator::VERSION_KEY, 1);
+        $this->assertFalse($this->authenticateWith(1)->isValid());
+
+        $this->session->write(UserIdSessionAuthenticator::VERSION_KEY, 2);
+        $this->assertTrue($this->authenticateWith(1)->isValid());
+    }
+
+    /** 新しいログインは現在世代を記録し、通常の応答では古い世代を上書きしない。 */
+    public function testPersistIdentityStampsVersionOnlyForNewLogin(): void
+    {
+        ConnectionManager::get('test')->update('m_user_info', ['i_session_version' => 2], ['i_id_user' => 1]);
+        $user = $this->getTableLocator()->get('MUserInfo')->get(1);
+        $this->authenticator->persistIdentity($this->request, new Response(), $user);
+        $this->assertSame(2, $this->session->read(UserIdSessionAuthenticator::VERSION_KEY));
+
+        $this->session->write(UserIdSessionAuthenticator::VERSION_KEY, 1);
+        $this->authenticator->persistIdentity($this->request, new Response(), $user);
+        $this->assertSame(1, $this->session->read(UserIdSessionAuthenticator::VERSION_KEY));
     }
 }

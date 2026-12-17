@@ -24,6 +24,7 @@ function setup(overrides = {}) {
         userId: 9,
         serverToday: '2026-10-10',
         directRegisterUrl: '/TReservationInfo/direct-register',
+        directRegisterManyUrl: '/TReservationInfo/direct-register-many',
         csrfToken: 't',
         calRoomId: null,
         roomId: 1,
@@ -47,11 +48,12 @@ const meal = (id) => click(document.querySelector(`[data-meal="${id}"]`));
 const room = (id) => click(document.querySelector(`[data-room="${id}"]`));
 const submitBtn = () => document.getElementById('multiDateSubmit');
 
-function mockFetch(handler) {
+// まとめ登録 API の偽物。items の1件ごとに itemResult の結果を、送った順に data.results へ並べて返す
+function mockFetch(itemResult) {
     global.fetch = jest.fn((url, opts) => {
         const body = JSON.parse(opts.body);
-        const { status, json } = handler(body);
-        return Promise.resolve({ status, text: () => Promise.resolve(JSON.stringify(json)) });
+        const results = body.items.map((it) => ({ date: it.date, roomId: it.roomId, failed: [], ...itemResult(it) }));
+        return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, data: { results } })) });
     });
 }
 
@@ -196,11 +198,11 @@ describe('treservation_multi_date.js 画面', () => {
         expect(document.getElementById('multiDateNext').disabled).toBe(true);
     });
 
-    test('登録: 日付と部屋ごとに、複数の食事をまとめて順番に送る。再読込せず、🔒と背景のカレンダーに反映する', async () => {
+    test('登録: 日付と部屋ごとに食事をまとめ、1回の通信で送る。再読込せず、🔒と背景のカレンダーに反映する', async () => {
         setup();
         window.__applyReservationToCalendar = jest.fn();
         window.__reservationCalendar = { refetchEvents: jest.fn() };
-        mockFetch((b) => ({ status: 200, json: { ok: true, data: { registered: b.date === '2026-10-21' ? [] : b.meals, skipped: b.date === '2026-10-21' ? b.meals : [] } } }));
+        mockFetch((it) => ({ registered: it.date === '2026-10-21' ? [] : it.meals, skipped: it.date === '2026-10-21' ? it.meals : [] }));
         click(cell('2026-10-20'));      // 朝食・ナザレ
         meal(3);
         click(cell('2026-10-20'));      // 夕食・ナザレ
@@ -209,15 +211,21 @@ describe('treservation_multi_date.js 画面', () => {
 
         const pending = window.MultiDateReserve.submit();
         await Promise.resolve();
-        expect(submitBtn().textContent).toContain('登録中…（1/2）');
+        expect(submitBtn().textContent).toContain('登録中…');
         await pending;
         // 背景カレンダーの再取得は最後の1回だけ
         expect(window.__reservationCalendar.refetchEvents).toHaveBeenCalledTimes(1);
 
-        expect(global.fetch.mock.calls.map((c) => JSON.parse(c[1].body))).toEqual([
-            { date: '2026-10-20', roomId: 1, meals: [1, 3], userId: 9, noSwap: true },
-            { date: '2026-10-21', roomId: 2, meals: [3], userId: 9, noSwap: true },
-        ]);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(global.fetch.mock.calls[0][0]).toBe('/TReservationInfo/direct-register-many');
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+            userId: 9,
+            noSwap: true,
+            items: [
+                { date: '2026-10-20', roomId: 1, meals: [1, 3] },
+                { date: '2026-10-21', roomId: 2, meals: [3] },
+            ],
+        });
         expect(window.pageToast).toHaveBeenLastCalledWith('登録 2件（朝食 10/20（火）／夕食 10/20（火））。スキップ 1件（夕食 10/21（水）：登録済み、または昼食とお弁当が重なる日）', 'warning');
         expect(window.__applyReservationToCalendar.mock.calls).toEqual([['2026-10-20', 1, 1, true], ['2026-10-20', 3, 1, true]]);
         expect(cell('2026-10-20').classList.contains('lock')).toBe(true);
@@ -234,9 +242,10 @@ describe('treservation_multi_date.js 画面', () => {
 
     test('登録: 失敗した分だけを選択に残し、登録できた分は🔒にする', async () => {
         setup();
-        mockFetch((b) => (b.date === '2026-10-21'
-            ? { status: 409, json: { ok: false, message: '他の操作と競合しました。' } }
-            : { status: 200, json: { ok: true, data: { registered: b.meals, skipped: [] } } }));
+        // サーバーは日ごとの競合を、その日の全食事の failed として返す
+        mockFetch((it) => (it.date === '2026-10-21'
+            ? { registered: [], skipped: [], failed: it.meals.map((m) => ({ meal: m, message: '他の操作と競合しました。' })) }
+            : { registered: it.meals, skipped: [] }));
         click(cell('2026-10-20'));
         click(cell('2026-10-21'));
         meal(3);
@@ -268,7 +277,7 @@ describe('treservation_multi_date.js 画面', () => {
 
     test('登録: 途中の食事だけ失敗したとき（data.failed）、先に登録できた食事は登録済みとして扱う', async () => {
         setup();
-        mockFetch(() => ({ status: 200, json: { ok: true, data: { registered: [1], skipped: [], failed: [{ meal: 3, message: '承認済みの予約は変更できません。' }] } } }));
+        mockFetch(() => ({ registered: [1], skipped: [], failed: [{ meal: 3, message: '承認済みの予約は変更できません。' }] }));
         click(cell('2026-10-20'));
         meal(3);
         click(cell('2026-10-20'));
@@ -296,7 +305,7 @@ describe('treservation_multi_date.js 画面', () => {
 
     test('背景への反映で例外が出ても、登録できた日の🔒と選択の解除は続ける（二重に送らない）', async () => {
         setup();
-        mockFetch((b) => ({ status: 200, json: { ok: true, data: { registered: b.meals, skipped: [] } } }));
+        mockFetch((it) => ({ registered: it.meals, skipped: [] }));
         window.__applyReservationToCalendar = () => { throw new Error('boom'); };
         click(cell('2026-10-20'));
         click(cell('2026-10-21'));
@@ -311,7 +320,7 @@ describe('treservation_multi_date.js 画面', () => {
 
     test('登録の途中で想定外の例外が出ても「登録中…」のまま固まらない', async () => {
         setup();
-        mockFetch((b) => ({ status: 200, json: { ok: true, data: { registered: b.meals, skipped: [] } } }));
+        mockFetch((it) => ({ registered: it.meals, skipped: [] }));
         window.__reservationCalendar = { refetchEvents: () => { throw new Error('boom'); } };
         click(cell('2026-10-20'));
 
@@ -325,7 +334,7 @@ describe('treservation_multi_date.js 画面', () => {
 
     test('開き直すと、スキップの🔒と前回の結果欄を外し、次の登録の開始時にも結果欄を隠す', async () => {
         setup();
-        mockFetch(() => ({ status: 200, json: { ok: true, data: { registered: [], skipped: [1] } } }));
+        mockFetch(() => ({ registered: [], skipped: [1] }));
         click(cell('2026-10-20'));
         await window.MultiDateReserve.submit();
         expect(cell('2026-10-20').classList.contains('lock')).toBe(true);

@@ -75,6 +75,8 @@ return [
         'wwwRoot' => WWW_ROOT,
         //'baseUrl' => env('SCRIPT_NAME'),
         'fullBaseUrl' => false,
+        // 監査ログの転送元IPを信頼するプロキシ。IPの完全一致のみ（CIDR・ワイルドカードは不可）。
+        'trustedProxies' => array_values(array_filter(array_map('trim', explode(',', (string)env('TRUSTED_PROXIES', ''))))),
         'imageBaseUrl' => 'img/',
         'cssBaseUrl' => 'css/',
         'jsBaseUrl' => 'js/',
