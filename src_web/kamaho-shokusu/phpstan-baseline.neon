@@ -529,12 +529,6 @@ parameters:
 			path: src/Controller/ReservationBulkController.php
 
 		-
-			message: '#^Access to an undefined property App\\Controller\\ReservationDirectRegisterController\:\:\$Authorization\.$#'
-			identifier: property.notFound
-			count: 4
-			path: src/Controller/ReservationDirectRegisterController.php
-
-		-
 			message: '#^Access to an undefined property App\\Controller\\ReservationHistoryController\:\:\$Authentication\.$#'
 			identifier: property.notFound
 			count: 1
@@ -951,36 +945,6 @@ parameters:
 		-
 			message: '#^Call to App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:hasMany could not find the class for "TIndividualReservationInfo"$#'
 			identifier: cake.addAssociation.existClass
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Call to an undefined method object\:\:isDirty\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has parameter \$entity with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has parameter \$event with generic interface Cake\\Event\\EventInterface but does not specify its types\: TSubject$#'
-			identifier: missingType.generics
-			count: 1
-			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
-
-		-
-			message: '#^Method App\\Infrastructure\\Persistence\\Table\\MUserInfoTable\:\:beforeSave\(\) has parameter \$options with generic class ArrayObject but does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
 			count: 1
 			path: src/Infrastructure/Persistence/Table/MUserInfoTable.php
 
