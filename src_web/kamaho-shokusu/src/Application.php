@@ -66,6 +66,7 @@ use App\Application\UseCase\DeleteRoom\DeleteRoomUseCase;
 use App\Application\UseCase\UpdateRoom\UpdateRoomUseCase;
 use App\Application\UseCase\DeleteUser\DeleteUserUseCase;
 use App\Application\UseCase\EditUser\EditUserUseCase;
+use App\Application\UseCase\DirectRegisterMeals\DirectRegisterManyMealsUseCase;
 use App\Application\UseCase\DirectRegisterMeals\DirectRegisterMealsUseCase;
 use App\Application\UseCase\RegisterGroupReservation\RegisterGroupReservationUseCase;
 use App\Application\UseCase\RegisterIndividualReservation\RegisterIndividualReservationUseCase;
@@ -263,7 +264,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
         ]);
 
         // 認証器の設定（セッション → フォーム）
-        // セッションには利用者 ID だけを保存し、リクエストのたびに DB から最新の利用者を読み直す。
+        // セッションには利用者 ID と認証世代を保存し、DB の最新値で権限とパスワード変更を確認する。
         // これによりDBでロール(i_admin)を変更した場合に再ログイン不要で即時反映される。
         // Entity をセッションに保存しないので、Entity のクラスを移してもログイン中のセッションが壊れない。
         $authenticationService->loadAuthenticator(UserIdSessionAuthenticator::class, [
@@ -347,6 +348,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             BulkToggleMealsUseCase::class              => 'bulkToggleMeals',
             ChangeMealRoomUseCase::class               => 'changeMealRoom',
             DirectRegisterMealsUseCase::class          => 'directRegisterMeals',
+            DirectRegisterManyMealsUseCase::class      => 'directRegisterManyMeals',
             RegisterIndividualReservationUseCase::class => 'registerIndividualReservation',
             RegisterGroupReservationUseCase::class     => 'registerGroupReservation',
             BulkAddReservationsUseCase::class          => 'bulkAddReservations',
