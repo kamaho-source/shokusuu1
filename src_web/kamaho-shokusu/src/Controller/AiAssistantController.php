@@ -90,7 +90,7 @@ class AiAssistantController extends AppController
         $actorName    = (string)($identity?->get('c_user_name') ?? 'unknown');
         $actorId      = (int)($identity?->get('i_id_user') ?? 0);
         $actorLoginId = (string)($identity?->get('c_login_account') ?? '');
-        $ipAddress    = $this->request->clientIp();
+        $ipAddress    = $this->getClientIp();
 
         try {
             $answer = $this->callGroq([
@@ -186,7 +186,7 @@ class AiAssistantController extends AppController
         $actorName    = (string)($identity?->get('c_user_name') ?? 'unknown');
         $actorId      = (int)($identity?->get('i_id_user') ?? 0);
         $actorLoginId = (string)($identity?->get('c_login_account') ?? '');
-        $ipAddress    = $this->request->clientIp();
+        $ipAddress    = $this->getClientIp();
 
         $lastQuestion = '';
         foreach (array_reverse($sanitized) as $msg) {
@@ -287,7 +287,7 @@ class AiAssistantController extends AppController
         $actorName    = (string)($identity?->get('c_user_name') ?? 'unknown');
         $actorId      = (int)($identity?->get('i_id_user') ?? 0);
         $actorLoginId = (string)($identity?->get('c_login_account') ?? '');
-        $ipAddress    = $this->request->clientIp();
+        $ipAddress    = $this->getClientIp();
 
         AuditLogService::record(
             'system',
